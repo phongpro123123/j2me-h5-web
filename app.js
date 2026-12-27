@@ -17,7 +17,9 @@
       scanlines: false,
       sound: true,
       vibrate: true,
-      runtimeUrl: '',
+      jvmScreen: 'auto',
+      jvmPlatform: 'nokia',
+      jvmJit: true,
     },
   };
 
@@ -51,8 +53,9 @@
     setScanlines: document.getElementById('set-scanlines'),
     setSound: document.getElementById('set-sound'),
     setVibrate: document.getElementById('set-vibrate'),
-    setRuntimeUrl: document.getElementById('set-runtime-url'),
-    btnSaveRuntime: document.getElementById('btn-save-runtime'),
+    setJvmScreen: document.getElementById('set-jvm-screen'),
+    setJvmPlatform: document.getElementById('set-jvm-platform'),
+    setJvmJit: document.getElementById('set-jvm-jit'),
   };
 
   const ctx = els.canvas.getContext('2d');
@@ -106,7 +109,9 @@
     els.setScanlines.checked = state.settings.scanlines;
     els.setSound.checked = state.settings.sound;
     els.setVibrate.checked = state.settings.vibrate;
-    els.setRuntimeUrl.value = state.settings.runtimeUrl || '';
+    if (els.setJvmScreen) els.setJvmScreen.value = state.settings.jvmScreen || 'auto';
+    if (els.setJvmPlatform) els.setJvmPlatform.value = state.settings.jvmPlatform || 'nokia';
+    if (els.setJvmJit) els.setJvmJit.checked = state.settings.jvmJit !== false;
   }
 
   function updateClock() {
@@ -230,11 +235,11 @@
       </div>
 
       <div class="btn-row">
-        <button type="button" class="btn-primary" id="btn-launch-jar-viewer">Mở trên màn hình LCD</button>
+        <button type="button" class="btn-primary" id="btn-play-real-jvm">Chơi ngay (JVM thật)</button>
         <button type="button" class="btn-danger" id="btn-delete-jar" style="flex:0 0 74px;">Xóa</button>
       </div>
 
-      ${state.settings.runtimeUrl ? `<button type="button" class="btn-secondary" id="btn-open-external-runtime">Mở bằng Runtime JVM đã cấu hình</button>` : ''}
+      <button type="button" class="btn-secondary" id="btn-launch-jar-viewer">Xem ảnh &amp; Manifest trên LCD</button>
 
       <div class="detail-box">
         <div class="detail-kv"><span class="detail-k">Tệp nguồn</span><span class="detail-v">${escapeHtml(app.fileName)}</span></div>
@@ -250,25 +255,33 @@
       <pre class="mono-pre">${escapeHtml(app.manifestText || 'Không có MANIFEST.MF trong tệp JAR này.')}</pre>
     `;
 
+    document.getElementById('btn-play-real-jvm').addEventListener('click', () => {
+      const q = new URLSearchParams({
+        jar: `local:${app.fileName}`,
+        screen: state.settings.jvmScreen || 'auto',
+        platform: state.settings.jvmPlatform || 'nokia',
+        jit: state.settings.jvmJit === false ? '0' : '1',
+      });
+      location.href = `main.html?${q.toString()}`;
+    });
+
     document.getElementById('btn-launch-jar-viewer').addEventListener('click', () => {
       startRunner(J2MEGames.createJarViewer(app));
     });
 
     document.getElementById('btn-delete-jar').addEventListener('click', async () => {
       await JarStore.remove(app.id);
+      if (typeof LocalJars !== 'undefined' && app.fileName) {
+        try {
+          await LocalJars.remove(app.fileName);
+          await LocalJars.clearData(`local:${app.fileName}`);
+        } catch (_) {}
+      }
       state.userApps = state.userApps.filter((x) => x.id !== app.id);
       renderLibrary();
       switchView('library');
       showToast('Đã xóa tệp JAR khỏi thư viện.');
     });
-
-    const extBtn = document.getElementById('btn-open-external-runtime');
-    if (extBtn) {
-      extBtn.addEventListener('click', () => {
-        showToast('Hãy mở URL Runtime JVM và chọn tệp .JAR từ máy.');
-        window.open(state.settings.runtimeUrl, '_blank', 'noopener');
-      });
-    }
 
     switchView('detail');
   }
@@ -384,12 +397,16 @@
         return;
       }
 
+      if (typeof LocalJars !== 'undefined') {
+        await LocalJars.add(file);
+      }
       const app = await JarParser.parseJarFile(file);
       await JarStore.put(app);
+      state.userApps = state.userApps.filter((x) => x.fileName !== app.fileName);
       state.userApps.unshift(app);
       renderLibrary();
-      els.importStatus.textContent = `✓ Đã nạp thành công: ${app.name}`;
-      showToast(`Đã thêm "${app.name}" vào Thư viện!`);
+      els.importStatus.textContent = `✓ Sẵn sàng chạy JVM thật: ${app.name}`;
+      showToast(`Đã nạp "${app.name}" — bấm Chơi ngay!`);
       openJarDetail(app);
     } catch (err) {
       els.importStatus.textContent = `Lỗi: ${err.message}`;
@@ -489,11 +506,24 @@
       state.settings.vibrate = els.setVibrate.checked;
       saveSettings();
     });
-    els.btnSaveRuntime.addEventListener('click', () => {
-      state.settings.runtimeUrl = els.setRuntimeUrl.value.trim();
-      saveSettings();
-      showToast('Đã lưu URL Runtime JVM.');
-    });
+    if (els.setJvmScreen) {
+      els.setJvmScreen.addEventListener('change', () => {
+        state.settings.jvmScreen = els.setJvmScreen.value;
+        saveSettings();
+      });
+    }
+    if (els.setJvmPlatform) {
+      els.setJvmPlatform.addEventListener('change', () => {
+        state.settings.jvmPlatform = els.setJvmPlatform.value;
+        saveSettings();
+      });
+    }
+    if (els.setJvmJit) {
+      els.setJvmJit.addEventListener('change', () => {
+        state.settings.jvmJit = els.setJvmJit.checked;
+        saveSettings();
+      });
+    }
 
     // Virtual Keypad Pointer Events
     document.querySelectorAll('[data-key]').forEach((btn) => {
@@ -553,6 +583,9 @@
     bindEvents();
     state.userApps = await JarStore.getAll();
     renderLibrary();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   }
 
   init();

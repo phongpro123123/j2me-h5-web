@@ -79,7 +79,7 @@
               <div id="import-status" class="lcd-subheading" style="text-align:center;"></div>
 
               <div class="info-note">
-                <strong>Lưu ý kỹ thuật:</strong> Trình đọc JAR hoạt động 100% cục bộ không cần tải lên máy chủ. Với tệp <code>.class</code> Java nguyên bản, bạn có thể xem tài nguyên/Manifest trực tiếp trên màn hình LCD hoặc cấu hình URL runtime <em>FreeJ2ME-Web / CheerpJ</em> trong mục Cài đặt.
+                <strong>JVM thật 100% (MIDP 2.0 / CLDC 1.1 / 3D M3G):</strong> Tệp <code>.jar</code> tải lên sẽ được lưu trong trình duyệt và khởi chạy trực tiếp bằng máy ảo J2ME thật (<code>main.html</code>) — hỗ trợ âm thanh MIDI/AMR/MP3, lưu game RMS, chơi <strong>offline</strong> hoàn toàn sau lần tải đầu.
               </div>
 
               <div id="recent-jar-preview"></div>
@@ -169,10 +169,45 @@
               </div>
 
               <div class="detail-box">
-                <div class="setting-label">URL Runtime JVM (tùy chọn)</div>
-                <div class="setting-hint">Kết nối FreeJ2ME-Web / CheerpJ tự lưu trữ nếu muốn chạy bytecode <code>.class</code> từ xa.</div>
-                <input type="url" class="setting-input" id="set-runtime-url" placeholder="https://example.com/j2me-runner?jar=" />
-                <button type="button" class="btn-secondary" id="btn-save-runtime" style="margin-top:4px;">Lưu cấu hình Runtime</button>
+                <div class="setting-label">Cấu hình máy ảo J2ME thật (khi mở .JAR)</div>
+                <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <div>
+                    <div class="setting-label" style="font-size:11px;">Độ phân giải</div>
+                    <div class="setting-hint">Tự nhận từ MANIFEST hoặc ép cố định</div>
+                  </div>
+                  <select class="setting-select" id="set-jvm-screen">
+                    <option value="auto">Tự động</option>
+                    <option value="240x320">240×320</option>
+                    <option value="176x220">176×220</option>
+                    <option value="128x160">128×160</option>
+                    <option value="320x240">320×240</option>
+                    <option value="fit">Vừa khung</option>
+                  </select>
+                </div>
+                <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <div>
+                    <div class="setting-label" style="font-size:11px;">Hệ máy (phím bấm)</div>
+                    <div class="setting-hint">Chuẩn mã phím từng hãng</div>
+                  </div>
+                  <select class="setting-select" id="set-jvm-platform">
+                    <option value="nokia">Nokia</option>
+                    <option value="se">Sony Ericsson</option>
+                    <option value="samsung">Samsung</option>
+                    <option value="siemens">Siemens</option>
+                    <option value="motorola">Motorola</option>
+                    <option value="lg">LG</option>
+                  </select>
+                </div>
+                <div class="setting-row" style="padding:6px 0;">
+                  <div>
+                    <div class="setting-label" style="font-size:11px;">Trình biên dịch JIT</div>
+                    <div class="setting-hint">Tăng tốc game Java nặng</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="set-jvm-jit" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -288,6 +323,7 @@
     </section>
   </main>
 
+  <script src="config/localjars.js"></script>
   <script src="audio.js"></script>
   <script src="jar-parser.js"></script>
   <script src="games.js"></script>
