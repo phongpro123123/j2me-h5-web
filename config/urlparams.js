@@ -7,6 +7,7 @@
   }
   config.args = [];
   if (query.get("gldebug") === "1") config.glDebug = true;
+  if (query.get("proxy")) config.proxy = query.get("proxy");
   config.gameId = LocalJars.storageId(config.jars.replace(/^(jar\/|local:)/, ""));
   var r = Settings.resolve(config.gameId);
   var v = r.values;

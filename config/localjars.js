@@ -66,10 +66,24 @@ var LocalJars = (function () {
     var start = e.offset + 30 + u16(v, e.offset + 26) + u16(v, e.offset + 28);
     var raw = new Uint8Array(buf, start, e.size);
     if (e.method === 0) return Promise.resolve(raw);
+    if (e.method !== 8) return Promise.reject(new Error("unsupported zip method: " + e.method));
+    if (typeof DecompressionStream === "undefined") {
+      return Promise.reject(new Error("DecompressionStream not supported"));
+    }
     var stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Response(stream).arrayBuffer().then(function (b) {
       return new Uint8Array(b);
     });
+  }
+
+  function findEntry(list, target) {
+    if (list[target]) return list[target];
+    var lower = target.toLowerCase();
+    var keys = Object.keys(list);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === lower) return list[keys[i]];
+    }
+    return null;
   }
 
   function manifest(text) {
@@ -83,21 +97,22 @@ var LocalJars = (function () {
 
   function describe(file, buf) {
     var list = entries(buf);
-    var mf = list["META-INF/MANIFEST.MF"];
-    if (!mf) return Promise.reject(new Error("no manifest"));
+    var mf = findEntry(list, "META-INF/MANIFEST.MF");
+    if (!mf) return Promise.reject(new Error("Thiếu tệp META-INF/MANIFEST.MF trong JAR"));
     return extract(buf, mf).then(function (bytes) {
       var attrs = manifest(new TextDecoder().decode(bytes));
       var midlet = (attrs["MIDlet-1"] || "").split(",");
-      var iconPath = (attrs["MIDlet-Icon"] || (midlet.length > 2 ? midlet[1] : "")).trim().replace(/^\//, "");
+      var iconPath = (attrs["MIDlet-Icon"] || (midlet.length > 2 ? midlet[1] : "")).trim().replace(/^\/+/, "");
       var info = {
         file: file,
-        name: midlet[0].trim() || attrs["MIDlet-Name"] || file.replace(/\.jar$/i, ""),
+        name: (midlet[0] || "").trim() || attrs["MIDlet-Name"] || file.replace(/\.jar$/i, ""),
         vendor: attrs["MIDlet-Vendor"] || "",
         data: new Blob([buf]),
         icon: null
       };
-      if (!iconPath || !list[iconPath]) return info;
-      return extract(buf, list[iconPath]).then(function (img) {
+      var iconEntry = iconPath ? findEntry(list, iconPath) : null;
+      if (!iconEntry) return info;
+      return extract(buf, iconEntry).then(function (img) {
         info.icon = new Blob([img], { type: "image/png" });
         return info;
       }, function () {

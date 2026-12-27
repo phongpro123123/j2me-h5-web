@@ -354,6 +354,13 @@
 
   function footer() {
     var f = el("div", "pb-foot");
+    var home = txt("button", "", "← Quay lại thư viện");
+    home.style.background = "#3b6fd1";
+    home.style.color = "#fff";
+    home.style.border = "0";
+    home.addEventListener("click", function () {
+      location.href = "index.html";
+    });
     var reset = txt("button", "ghost", tr("Сбросить для этой игры", "Reset for this game"));
     reset.addEventListener("click", function () {
       if (!reset.classList.contains("confirm")) {
@@ -374,7 +381,7 @@
       ScreenSetup.apply();
       render();
     });
-    f.append(reset);
+    f.append(home, reset);
     return f;
   }
 

@@ -553,6 +553,38 @@ html, body {
   flex: 1;
 }
 
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.url-loader-box {
+  gap: 7px;
+}
+
+.url-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--lcd-border);
+  background: #10161b;
+  color: var(--lcd-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.url-input:focus {
+  border-color: var(--accent);
+}
+
+.url-input::placeholder {
+  color: #6b808e;
+}
+
 /* Info Box / JAR Detail Sheet */
 .detail-box {
   background: var(--lcd-surface);

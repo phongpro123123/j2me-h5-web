@@ -20,6 +20,7 @@
       jvmScreen: 'auto',
       jvmPlatform: 'nokia',
       jvmJit: true,
+      jvmProxy: '',
     },
   };
 
@@ -38,6 +39,9 @@
     libraryCount: document.getElementById('library-count'),
     dropzone: document.getElementById('jar-dropzone'),
     fileInput: document.getElementById('jar-file-input'),
+    jarUrlInput: document.getElementById('jar-url-input'),
+    btnPlayUrl: document.getElementById('btn-play-url'),
+    btnSaveUrl: document.getElementById('btn-save-url'),
     importStatus: document.getElementById('import-status'),
     recentJarPreview: document.getElementById('recent-jar-preview'),
     detailContent: document.getElementById('detail-content'),
@@ -56,6 +60,7 @@
     setJvmScreen: document.getElementById('set-jvm-screen'),
     setJvmPlatform: document.getElementById('set-jvm-platform'),
     setJvmJit: document.getElementById('set-jvm-jit'),
+    setJvmProxy: document.getElementById('set-jvm-proxy'),
   };
 
   const ctx = els.canvas.getContext('2d');
@@ -112,6 +117,19 @@
     if (els.setJvmScreen) els.setJvmScreen.value = state.settings.jvmScreen || 'auto';
     if (els.setJvmPlatform) els.setJvmPlatform.value = state.settings.jvmPlatform || 'nokia';
     if (els.setJvmJit) els.setJvmJit.checked = state.settings.jvmJit !== false;
+    if (els.setJvmProxy) els.setJvmProxy.value = state.settings.jvmProxy || '';
+  }
+
+  function launchJvm(jarTarget) {
+    const q = new URLSearchParams({
+      jar: jarTarget,
+      screen: state.settings.jvmScreen || 'auto',
+      platform: state.settings.jvmPlatform || 'nokia',
+      jit: state.settings.jvmJit === false ? '0' : '1',
+    });
+    const proxy = (state.settings.jvmProxy || '').trim();
+    if (proxy) q.set('proxy', proxy);
+    location.href = `main.html?${q.toString()}`;
   }
 
   function updateClock() {
@@ -256,13 +274,7 @@
     `;
 
     document.getElementById('btn-play-real-jvm').addEventListener('click', () => {
-      const q = new URLSearchParams({
-        jar: `local:${app.fileName}`,
-        screen: state.settings.jvmScreen || 'auto',
-        platform: state.settings.jvmPlatform || 'nokia',
-        jit: state.settings.jvmJit === false ? '0' : '1',
-      });
-      location.href = `main.html?${q.toString()}`;
+      launchJvm(`local:${app.fileName}`);
     });
 
     document.getElementById('btn-launch-jar-viewer').addEventListener('click', () => {
@@ -401,6 +413,10 @@
         await LocalJars.add(file);
       }
       const app = await JarParser.parseJarFile(file);
+      const duplicates = state.userApps.filter((x) => x.fileName === app.fileName);
+      for (const dup of duplicates) {
+        try { await JarStore.remove(dup.id); } catch (_) {}
+      }
       await JarStore.put(app);
       state.userApps = state.userApps.filter((x) => x.fileName !== app.fileName);
       state.userApps.unshift(app);
@@ -411,6 +427,74 @@
     } catch (err) {
       els.importStatus.textContent = `Lỗi: ${err.message}`;
       showToast('Không đọc được tệp JAR.');
+    }
+  }
+
+  function normalizeJarUrl(raw) {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return null;
+      }
+      return parsed.href;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function guessJarFileName(urlStr) {
+    try {
+      const pathname = new URL(urlStr).pathname;
+      const base = decodeURIComponent(pathname.split('/').pop() || '');
+      if (base && /\.jar$/i.test(base)) return base;
+      if (base) return `${base.replace(/[^a-zA-Z0-9._-]+/g, '_')}.jar`;
+    } catch (_) {}
+    return `game_${Date.now()}.jar`;
+  }
+
+  function playJarUrl() {
+    const url = normalizeJarUrl(els.jarUrlInput && els.jarUrlInput.value);
+    if (!url) {
+      els.importStatus.textContent = 'Vui lòng nhập đường dẫn http:// hoặc https:// hợp lệ.';
+      showToast('Link JAR không hợp lệ');
+      return;
+    }
+    els.importStatus.textContent = 'Đang mở máy ảo J2ME trực tuyến…';
+    launchJvm(url);
+  }
+
+  async function downloadJarUrl() {
+    const url = normalizeJarUrl(els.jarUrlInput && els.jarUrlInput.value);
+    if (!url) {
+      els.importStatus.textContent = 'Vui lòng nhập đường dẫn http:// hoặc https:// hợp lệ.';
+      showToast('Link JAR không hợp lệ');
+      return;
+    }
+    if (els.btnPlayUrl) els.btnPlayUrl.disabled = true;
+    if (els.btnSaveUrl) els.btnSaveUrl.disabled = true;
+    els.importStatus.textContent = 'Đang tải tệp .JAR từ link online…';
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const blob = await resp.blob();
+      if (!blob.size) {
+        throw new Error('Tệp tải về rỗng');
+      }
+      const fileName = guessJarFileName(url);
+      const file = new File([blob], fileName, { type: 'application/java-archive' });
+      await processFiles([file]);
+      if (els.jarUrlInput) els.jarUrlInput.value = '';
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      els.importStatus.textContent = `Không tải được (${msg}). Có thể máy chủ chặn CORS — hãy thử nút "Chơi online" hoặc tải tệp về máy rồi chọn thủ công.`;
+      showToast('Lỗi tải JAR từ link');
+    } finally {
+      if (els.btnPlayUrl) els.btnPlayUrl.disabled = false;
+      if (els.btnSaveUrl) els.btnSaveUrl.disabled = false;
     }
   }
 
@@ -518,9 +602,29 @@
         saveSettings();
       });
     }
+    if (els.btnPlayUrl) {
+      els.btnPlayUrl.addEventListener('click', playJarUrl);
+    }
+    if (els.btnSaveUrl) {
+      els.btnSaveUrl.addEventListener('click', downloadJarUrl);
+    }
+    if (els.jarUrlInput) {
+      els.jarUrlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          playJarUrl();
+        }
+      });
+    }
     if (els.setJvmJit) {
       els.setJvmJit.addEventListener('change', () => {
         state.settings.jvmJit = els.setJvmJit.checked;
+        saveSettings();
+      });
+    }
+    if (els.setJvmProxy) {
+      els.setJvmProxy.addEventListener('change', () => {
+        state.settings.jvmProxy = els.setJvmProxy.value.trim();
         saveSettings();
       });
     }
@@ -583,6 +687,12 @@
     bindEvents();
     state.userApps = await JarStore.getAll();
     renderLibrary();
+    const sharedJar = new URLSearchParams(location.search).get('jar');
+    if (sharedJar && els.jarUrlInput) {
+      els.jarUrlInput.value = sharedJar;
+      switchView('import');
+      els.importStatus.textContent = 'Đã điền link .JAR — bấm "Chơi online" hoặc "Tải & lưu".';
+    }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }

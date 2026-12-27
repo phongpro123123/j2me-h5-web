@@ -14060,7 +14060,9 @@ var mobileInfo = {icc:{}, network:{}};
   }));
 }
 jars.forEach(function(jar) {
-  loadingMIDletPromises.push((LocalJars.isLocal(jar) ? LocalJars.load(jar) : load(encodeURI(jar).replace(/[#?]/g, encodeURIComponent), "arraybuffer")).then(function(data) {
+  var isRemote = /^https?:\/\//i.test(jar);
+  var srcUrl = isRemote ? jar : encodeURI(jar).replace(/[#?]/g, encodeURIComponent);
+  loadingMIDletPromises.push((LocalJars.isLocal(jar) ? LocalJars.load(jar) : load(srcUrl, "arraybuffer")).then(function(data) {
     JARStore.addBuiltIn(jar, data, false);
     ScreenSetup.jarLoaded(jar, data);
     hideDownloadScreen();
@@ -14296,9 +14298,25 @@ MIDP.updateCanvas();
 window.onload = function() {
   Promise.all(loadingPromises).then(start, function(reason) {
     console.error(reason);
+    var ds = document.getElementById("download-screen");
     var title = document.querySelector("#download-screen .title");
-    if (title) title.textContent = tr("Не удалось загрузить игру", "Could not load the game");
-    document.getElementById("download-bar").style.display = "none";
+    var detailText = reason && reason.message ? reason.message : String(reason || "");
+    if (title) title.textContent = "Không thể tải game .JAR";
+    var bar = document.getElementById("download-bar");
+    if (bar) bar.style.display = "none";
+    if (ds) {
+      var info = document.createElement("p");
+      info.style.cssText = "max-width:300px;margin:0;padding:0 16px;text-align:center;font-size:13px;line-height:1.45;color:#9aa7ba;";
+      var isRemote = /^https?:\/\//i.test(config.jars || "");
+      info.textContent = (detailText ? detailText + ". " : "") +
+        (isRemote ? "Nếu là link ngoài, có thể máy chủ chặn CORS hoặc tệp không tồn tại." : "Hãy kiểm tra lại tệp .jar đã nạp.");
+      var back = document.createElement("a");
+      back.href = "index.html";
+      back.textContent = "← Quay lại thư viện";
+      back.style.cssText = "margin-top:8px;padding:10px 18px;border-radius:10px;background:#3b6fd1;color:#fff;text-decoration:none;font-size:14px;font-weight:600;";
+      ds.appendChild(info);
+      ds.appendChild(back);
+    }
   });
 };
 var profiler =undefined; 

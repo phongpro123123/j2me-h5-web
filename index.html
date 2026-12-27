@@ -65,9 +65,19 @@
             <div class="lcd-view" id="view-import">
               <h2 class="lcd-heading">
                 <span>Nạp tệp .JAR / .JAD</span>
-                <span class="count-tag">Offline</span>
+                <span class="count-tag">Online &amp; Offline</span>
               </h2>
-              <p class="lcd-subheading">Đọc trực tiếp cấu trúc ZIP, tệp <code>MANIFEST.MF</code>, icon, danh sách lớp <code>.class</code> và hình ảnh ngay trên trình duyệt.</p>
+              <p class="lcd-subheading">Chọn tệp <code>.jar</code> trên máy hoặc dán link tải trực tiếp để chơi ngay bằng JVM thật trên trình duyệt.</p>
+
+              <div class="detail-box url-loader-box">
+                <div class="setting-label" style="font-size:11px;">Chơi .JAR từ link online (URL)</div>
+                <input type="url" class="url-input" id="jar-url-input" placeholder="https://example.com/game.jar" inputmode="url" autocomplete="off" spellcheck="false" />
+                <div class="btn-row">
+                  <button type="button" class="btn-primary" id="btn-play-url">Chơi online</button>
+                  <button type="button" class="btn-secondary" id="btn-save-url">Tải &amp; lưu</button>
+                </div>
+                <div class="setting-hint">Link cần trỏ trực tiếp tới tệp <code>.jar</code> và cho phép tải chéo tên miền (CORS).</div>
+              </div>
 
               <div class="dropzone" id="jar-dropzone" role="button" tabindex="0" aria-label="Chọn tệp JAR hoặc JAD">
                 <div class="dropzone-icon">.JAR</div>
@@ -198,7 +208,7 @@
                     <option value="lg">LG</option>
                   </select>
                 </div>
-                <div class="setting-row" style="padding:6px 0;">
+                <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
                   <div>
                     <div class="setting-label" style="font-size:11px;">Trình biên dịch JIT</div>
                     <div class="setting-hint">Tăng tốc game Java nặng</div>
@@ -207,6 +217,11 @@
                     <input type="checkbox" id="set-jvm-jit" checked />
                     <span class="slider"></span>
                   </label>
+                </div>
+                <div style="padding:6px 0 2px; display:flex; flex-direction:column; gap:5px;">
+                  <div class="setting-label" style="font-size:11px;">Proxy WebSocket (game TCP online)</div>
+                  <input type="url" class="url-input" id="set-jvm-proxy" placeholder="wss://proxy.example.com/__proxy" autocomplete="off" spellcheck="false" />
+                  <div class="setting-hint">Tùy chọn: chỉ cần cho game Java kết nối socket TCP trực tuyến.</div>
                 </div>
               </div>
             </div>
