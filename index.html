@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>J2ME H5 Web Loader — Trình Chạy &amp; Đọc Java JAR Dọc</title>
+  <meta name="description" content="Ứng dụng web H5 giao diện dọc mô phỏng J2ME Loader: nạp và đọc tệp Java JAR/JAD, xem Manifest và tài nguyên, chơi game cổ điển bằng bàn phím ảo T9." />
+  <meta name="theme-color" content="#23282e" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-skin="slate">
+  <main class="app-stage">
+    <section class="phone-shell" aria-label="Thiết bị mô phỏng J2ME H5">
+      <!-- Top Handheld Bezel -->
+      <header class="shell-top">
+        <div class="brand-mark">
+          <span class="status-led" aria-hidden="true"></span>
+          <span>J2ME H5</span>
+        </div>
+        <div class="earpiece" aria-hidden="true"></div>
+        <div class="shell-actions">
+          <button type="button" class="icon-chip" id="btn-toggle-keypad" title="Ẩn/hiện bàn phím">Phím</button>
+          <button type="button" class="icon-chip" id="btn-toggle-sound" title="Bật/tắt âm thanh">Âm</button>
+        </div>
+      </header>
+
+      <!-- Recessed LCD Screen -->
+      <div class="lcd-bezel">
+        <div class="lcd-screen" id="lcd-screen">
+          <!-- OS Status Bar -->
+          <div class="os-statusbar">
+            <div class="os-status-left">
+              <span class="signal-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+              </span>
+              <span id="status-mode">MIDP-2.0</span>
+            </div>
+            <div class="os-status-right">
+              <span id="status-clock">12:00</span>
+              <span class="battery-pill" aria-hidden="true"><span class="battery-fill"></span></span>
+            </div>
+          </div>
+
+          <!-- LCD Views -->
+          <div class="lcd-body">
+            <!-- 1. Library View -->
+            <div class="lcd-view active" id="view-library">
+              <h1 class="lcd-heading">
+                <span>Thư viện J2ME</span>
+                <span class="count-tag" id="library-count">4 mục</span>
+              </h1>
+              <p class="lcd-subheading">Chọn game có sẵn để chơi ngay hoặc ứng dụng .JAR bạn đã nạp từ thiết bị.</p>
+
+              <div id="user-jar-section" style="display:none; flex-direction:column; gap:6px;">
+                <div style="font-size:10px; font-weight:700; color:#f0cf7b; text-transform:uppercase; letter-spacing:0.06em;">Tệp .JAR đã nạp</div>
+                <div class="app-list" id="user-jar-list"></div>
+              </div>
+
+              <div style="font-size:10px; font-weight:700; color:#98acb8; text-transform:uppercase; letter-spacing:0.06em; margin-top:2px;">Game Java cổ điển (chơi ngay)</div>
+              <div class="app-list" id="builtin-list"></div>
+            </div>
+
+            <!-- 2. Import JAR View -->
+            <div class="lcd-view" id="view-import">
+              <h2 class="lcd-heading">
+                <span>Nạp tệp .JAR / .JAD</span>
+                <span class="count-tag">Offline</span>
+              </h2>
+              <p class="lcd-subheading">Đọc trực tiếp cấu trúc ZIP, tệp <code>MANIFEST.MF</code>, icon, danh sách lớp <code>.class</code> và hình ảnh ngay trên trình duyệt.</p>
+
+              <div class="dropzone" id="jar-dropzone" role="button" tabindex="0" aria-label="Chọn tệp JAR hoặc JAD">
+                <div class="dropzone-icon">.JAR</div>
+                <div class="dropzone-title">Chạm để chọn tệp .JAR</div>
+                <div class="dropzone-sub">hoặc kéo thả tệp vào đây (.jar, .jad)</div>
+                <input type="file" id="jar-file-input" accept=".jar,.jad,.zip,application/java-archive" hidden />
+              </div>
+
+              <div id="import-status" class="lcd-subheading" style="text-align:center;"></div>
+
+              <div class="info-note">
+                <strong>Lưu ý kỹ thuật:</strong> Trình đọc JAR hoạt động 100% cục bộ không cần tải lên máy chủ. Với tệp <code>.class</code> Java nguyên bản, bạn có thể xem tài nguyên/Manifest trực tiếp trên màn hình LCD hoặc cấu hình URL runtime <em>FreeJ2ME-Web / CheerpJ</em> trong mục Cài đặt.
+              </div>
+
+              <div id="recent-jar-preview"></div>
+            </div>
+
+            <!-- 3. JAR Detail Sheet View -->
+            <div class="lcd-view" id="view-detail">
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <button type="button" class="btn-secondary" id="btn-detail-back" style="padding:5px 9px; font-size:10.5px;">← Quay lại</button>
+                <span class="mini-badge jar" id="detail-badge">JAR</span>
+              </div>
+              <div id="detail-content" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+
+            <!-- 4. Settings View -->
+            <div class="lcd-view" id="view-settings">
+              <h2 class="lcd-heading"><span>Cài đặt hiển thị</span></h2>
+
+              <div class="setting-group">
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">Vỏ máy (Skin)</div>
+                    <div class="setting-hint">Đổi giao diện khung điện thoại</div>
+                  </div>
+                  <select class="setting-select" id="set-skin">
+                    <option value="slate">Slate (Xám)</option>
+                    <option value="silver">Silver (Bạc)</option>
+                    <option value="midnight">Midnight (Đen)</option>
+                  </select>
+                </div>
+
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">Bố cục bàn phím</div>
+                    <div class="setting-hint">Đầy đủ T9, gọn hoặc ẩn</div>
+                  </div>
+                  <select class="setting-select" id="set-keypad">
+                    <option value="full">Đầy đủ T9</option>
+                    <option value="compact">Chỉ D-Pad</option>
+                    <option value="hidden">Ẩn bàn phím</option>
+                  </select>
+                </div>
+
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">Độ sắc nét Pixel</div>
+                    <div class="setting-hint">Giữ cạnh pixel kiểu LCD cũ</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="set-pixel" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">Vân sọc LCD (Scanline)</div>
+                    <div class="setting-hint">Hiệu ứng màn hình cổ điển</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="set-scanlines" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">Âm thanh hiệu ứng</div>
+                    <div class="setting-hint">Tiếng bấm phím &amp; âm game</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="set-sound" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">Rung phản hồi</div>
+                    <div class="setting-hint">Haptic trên điện thoại</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="set-vibrate" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="detail-box">
+                <div class="setting-label">URL Runtime JVM (tùy chọn)</div>
+                <div class="setting-hint">Kết nối FreeJ2ME-Web / CheerpJ tự lưu trữ nếu muốn chạy bytecode <code>.class</code> từ xa.</div>
+                <input type="url" class="setting-input" id="set-runtime-url" placeholder="https://example.com/j2me-runner?jar=" />
+                <button type="button" class="btn-secondary" id="btn-save-runtime" style="margin-top:4px;">Lưu cấu hình Runtime</button>
+              </div>
+            </div>
+
+            <!-- 5. Controls / Keymap View -->
+            <div class="lcd-view" id="view-keys">
+              <h2 class="lcd-heading"><span>Hướng dẫn điều khiển</span></h2>
+              <p class="lcd-subheading">Hỗ trợ cả chạm cảm ứng trực tiếp trên bàn phím ảo H5 lẫn bàn phím cứng trên máy tính.</p>
+
+              <div class="keymap-grid">
+                <div class="keymap-item">
+                  <span class="keymap-key">▲ ▼ ◄ ► / WASD</span>
+                  <span class="keymap-desc">Di chuyển D-Pad</span>
+                </div>
+                <div class="keymap-item">
+                  <span class="keymap-key">Enter / Space</span>
+                  <span class="keymap-desc">Phím giữa OK (5)</span>
+                </div>
+                <div class="keymap-item">
+                  <span class="keymap-key">Q / F1</span>
+                  <span class="keymap-desc">Phím chọn trái (LSK)</span>
+                </div>
+                <div class="keymap-item">
+                  <span class="keymap-key">E / Esc</span>
+                  <span class="keymap-desc">Phím phải / Thoát (RSK)</span>
+                </div>
+                <div class="keymap-item">
+                  <span class="keymap-key">2 / 4 / 6 / 8</span>
+                  <span class="keymap-desc">Điều hướng cổ điển</span>
+                </div>
+                <div class="keymap-item">
+                  <span class="keymap-key">0–9, *, #</span>
+                  <span class="keymap-desc">Chức năng riêng game</span>
+                </div>
+              </div>
+
+              <div class="detail-box">
+                <div class="setting-label">Cài như ứng dụng di động</div>
+                <div class="setting-hint">Trên Chrome/Safari điện thoại, chọn <strong>Chia sẻ → Thêm vào màn hình chính</strong> để mở J2ME H5 toàn màn hình dọc như app gốc.</div>
+              </div>
+            </div>
+
+            <!-- 6. Active Game / LCD Canvas Runner View -->
+            <div class="runner-view" id="view-runner">
+              <canvas id="j2me-canvas" width="240" height="320" class="pixelated"></canvas>
+            </div>
+          </div>
+
+          <!-- Toast -->
+          <div class="lcd-toast" id="lcd-toast" role="status" aria-live="polite"></div>
+
+          <!-- Bottom App Tab Bar -->
+          <nav class="os-nav" id="os-nav" aria-label="Điều hướng chính">
+            <button type="button" class="os-nav-btn active" data-tab="library" id="tab-library">
+              <span class="nav-glyph">▤</span>
+              <span>Thư viện</span>
+            </button>
+            <button type="button" class="os-nav-btn" data-tab="import" id="tab-import">
+              <span class="nav-glyph">＋</span>
+              <span>Nạp JAR</span>
+            </button>
+            <button type="button" class="os-nav-btn" data-tab="settings" id="tab-settings">
+              <span class="nav-glyph">⚙</span>
+              <span>Cài đặt</span>
+            </button>
+            <button type="button" class="os-nav-btn" data-tab="keys" id="tab-keys">
+              <span class="nav-glyph">⌘</span>
+              <span>Phím tắt</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Virtual J2ME Handheld Keypad -->
+      <div class="keypad-deck" id="keypad-deck" aria-label="Bàn phím ảo J2ME">
+        <div class="soft-dpad-row">
+          <div class="soft-col">
+            <button type="button" class="pad-btn soft-key" data-key="LSK" id="key-lsk">Chọn</button>
+            <button type="button" class="pad-btn call-key green" data-key="CALL" id="key-call">Gọi / OK</button>
+          </div>
+
+          <div class="dpad" aria-label="Phím điều hướng 5 chiều">
+            <button type="button" class="dpad-btn dpad-up" data-key="UP" id="key-up" aria-label="Lên">▲</button>
+            <button type="button" class="dpad-btn dpad-left" data-key="LEFT" id="key-left" aria-label="Trái">◄</button>
+            <button type="button" class="dpad-btn dpad-ok" data-key="OK" id="key-ok">OK</button>
+            <button type="button" class="dpad-btn dpad-right" data-key="RIGHT" id="key-right" aria-label="Phải">►</button>
+            <button type="button" class="dpad-btn dpad-down" data-key="DOWN" id="key-down" aria-label="Xuống">▼</button>
+          </div>
+
+          <div class="soft-col">
+            <button type="button" class="pad-btn soft-key" data-key="RSK" id="key-rsk">Thoát</button>
+            <button type="button" class="pad-btn call-key red" data-key="END" id="key-end">Trang chủ</button>
+          </div>
+        </div>
+
+        <div class="numpad-grid">
+          <button type="button" class="pad-btn num-btn" data-key="1"><span class="num-main">1</span><span class="num-sub">.,?</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="2"><span class="num-main">2</span><span class="num-sub">ABC ▲</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="3"><span class="num-main">3</span><span class="num-sub">DEF</span></button>
+
+          <button type="button" class="pad-btn num-btn" data-key="4"><span class="num-main">4</span><span class="num-sub">GHI ◄</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="5"><span class="num-main">5</span><span class="num-sub">JKL</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="6"><span class="num-main">6</span><span class="num-sub">MNO ►</span></button>
+
+          <button type="button" class="pad-btn num-btn" data-key="7"><span class="num-main">7</span><span class="num-sub">PQRS</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="8"><span class="num-main">8</span><span class="num-sub">TUV ▼</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="9"><span class="num-main">9</span><span class="num-sub">WXYZ</span></button>
+
+          <button type="button" class="pad-btn num-btn" data-key="*"><span class="num-main">*</span><span class="num-sub">+</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="0"><span class="num-main">0</span><span class="num-sub">␣</span></button>
+          <button type="button" class="pad-btn num-btn" data-key="#"><span class="num-main">#</span><span class="num-sub">⇧</span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="audio.js"></script>
+  <script src="jar-parser.js"></script>
+  <script src="games.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

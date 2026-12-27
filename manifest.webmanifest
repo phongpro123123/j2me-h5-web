@@ -1,0 +1,10 @@
+{
+  "name": "J2ME H5 Web Loader",
+  "short_name": "J2ME H5",
+  "description": "Trình chạy và đọc tệp Java JAR (J2ME) giao diện H5 dọc phong cách điện thoại cổ điển.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16191d",
+  "theme_color": "#23282e"
+}
