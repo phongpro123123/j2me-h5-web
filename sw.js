@@ -1,4 +1,4 @@
-const CACHE_NAME = 'j2me-h5-runtime-v3';
+const CACHE_NAME = 'j2me-h5-runtime-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

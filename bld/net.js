@@ -7,14 +7,30 @@
   var live = [];
   var offsets = {};
 
+  function normalizeProxyUrl(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return "";
+    if (/^https:\/\//i.test(s)) s = "wss://" + s.slice(8);
+    else if (/^http:\/\//i.test(s)) s = "ws://" + s.slice(7);
+    try {
+      var u = new URL(s);
+      if (!u.pathname || u.pathname === "/") {
+        u.pathname = "/__proxy";
+      }
+      return u.toString();
+    } catch (_) {
+      return s;
+    }
+  }
+
   function getProxyUrl() {
     if (config.proxy && String(config.proxy).trim()) {
-      return String(config.proxy).trim();
+      return normalizeProxyUrl(config.proxy);
     }
     try {
       var saved = JSON.parse(localStorage.getItem("j2me_h5_settings") || "{}");
       if (saved.jvmProxy && String(saved.jvmProxy).trim()) {
-        return String(saved.jvmProxy).trim();
+        return normalizeProxyUrl(saved.jvmProxy);
       }
     } catch (_) {}
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/__proxy";
