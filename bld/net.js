@@ -4,9 +4,26 @@
   }
 
   var P = "com/sun/midp/io/j2me/socket/Protocol.";
-  var PROXY = config.proxy || (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/__proxy";
   var live = [];
   var offsets = {};
+
+  function getProxyUrl() {
+    if (config.proxy && String(config.proxy).trim()) {
+      return String(config.proxy).trim();
+    }
+    try {
+      var saved = JSON.parse(localStorage.getItem("j2me_h5_settings") || "{}");
+      if (saved.jvmProxy && String(saved.jvmProxy).trim()) {
+        return String(saved.jvmProxy).trim();
+      }
+    } catch (_) {}
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/__proxy";
+  }
+
+  function buildWsUrl(base, host, port) {
+    var sep = base.indexOf("?") >= 0 ? "&" : "?";
+    return base + sep + "host=" + encodeURIComponent(host) + "&port=" + encodeURIComponent(port);
+  }
 
   function field(addr, name, sig) {
     var cid = i32[addr >> 2], key = cid + "." + name;
@@ -35,17 +52,39 @@
 
   Conn.prototype.open = function () {
     var c = this;
+    var proxyBase = getProxyUrl();
+    var wsUrl = buildWsUrl(proxyBase, c.host, c.port);
     return new Promise(function (resolve, reject) {
       var ready = false;
-      var ws = new WebSocket(PROXY + "?host=" + encodeURIComponent(c.host) + "&port=" + c.port);
+      var ws;
+      var timer = setTimeout(function () {
+        if (!ready) {
+          ready = true;
+          c.closed = true;
+          try { if (ws) ws.close(); } catch (_) {}
+          reject("proxy timeout: " + proxyBase);
+        }
+      }, 15000);
+      function done(err) {
+        if (ready) return;
+        ready = true;
+        clearTimeout(timer);
+        if (err) reject(err);
+        else resolve();
+      }
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch (e) {
+        done("invalid proxy URL: " + proxyBase);
+        return;
+      }
       ws.binaryType = "arraybuffer";
       c.ws = ws;
       ws.onmessage = function (e) {
         if (typeof e.data === "string") {
           if (!ready) {
-            ready = true;
-            if (e.data === "ok") resolve();
-            else reject(e.data.replace(/^err\s*/, "") || "connection failed");
+            if (e.data === "ok") done();
+            else done(e.data.replace(/^err\s*/, "") || "connection failed");
           }
           return;
         }
@@ -53,13 +92,16 @@
         c.len += e.data.byteLength;
         c.wake();
       };
+      ws.onerror = function () {
+        c.closed = true;
+        c.drop();
+        done("proxy unavailable: " + proxyBase + " (cần cấu hình Proxy WebSocket wss:// trong Cài đặt để chơi game online)");
+        c.wake();
+      };
       ws.onclose = function () {
         c.closed = true;
         c.drop();
-        if (!ready) {
-          ready = true;
-          reject("proxy unavailable: " + PROXY);
-        }
+        done("proxy unavailable: " + proxyBase + " (cần cấu hình Proxy WebSocket wss:// trong Cài đặt để chơi game online)");
         c.wake();
       };
     });

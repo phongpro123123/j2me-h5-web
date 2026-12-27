@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: j2me-ws-tcp-proxy
+    runtime: node
+    rootDir: proxy
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOW_PRIVATE
+        value: "0"

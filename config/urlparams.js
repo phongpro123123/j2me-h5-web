@@ -7,7 +7,14 @@
   }
   config.args = [];
   if (query.get("gldebug") === "1") config.glDebug = true;
-  if (query.get("proxy")) config.proxy = query.get("proxy");
+  if (query.get("proxy")) {
+    config.proxy = query.get("proxy");
+  } else {
+    try {
+      var savedH5 = JSON.parse(localStorage.getItem("j2me_h5_settings") || "{}");
+      if (savedH5.jvmProxy) config.proxy = String(savedH5.jvmProxy).trim();
+    } catch (e) {}
+  }
   config.gameId = LocalJars.storageId(config.jars.replace(/^(jar\/|local:)/, ""));
   var r = Settings.resolve(config.gameId);
   var v = r.values;

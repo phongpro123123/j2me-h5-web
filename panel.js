@@ -385,6 +385,34 @@
     return f;
   }
 
+  function proxySection() {
+    var sec = el("section");
+    sec.append(txt("h3", "", "Mạng online (Proxy TCP)"));
+    var inp = el("input", "", {
+      type: "url",
+      placeholder: "wss://your-proxy.example.com/__proxy",
+      value: config.proxy || "",
+      spellcheck: false,
+      autocomplete: "off"
+    });
+    inp.style.cssText = "width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #39414f;border-radius:8px;background:#13161d;color:#e8ecf2;font-size:12px;";
+    var saveBtn = txt("button", "", "Lưu Proxy");
+    saveBtn.style.cssText = "padding:6px 10px;border:0;border-radius:8px;background:#3b6fd1;color:#fff;font-size:12px;";
+    var hint = txt("div", "sub", config.proxy ? "Đang dùng: " + config.proxy : "Chưa cấu hình proxy — game Java cần socket TCP online sẽ không kết nối được trên web tĩnh.");
+    saveBtn.addEventListener("click", function () {
+      var val = inp.value.trim();
+      config.proxy = val;
+      try {
+        var saved = JSON.parse(localStorage.getItem("j2me_h5_settings") || "{}");
+        saved.jvmProxy = val;
+        localStorage.setItem("j2me_h5_settings", JSON.stringify(saved));
+      } catch (_) {}
+      hint.textContent = val ? "Đã lưu: " + val : "Đã xóa proxy.";
+    });
+    sec.append(inp, saveBtn, hint);
+    return sec;
+  }
+
   function render() {
     if (panel.hidden) return;
     var scroll = box.scrollTop;
@@ -417,7 +445,7 @@
     box.append(head());
     var bt = bluetooth();
     if (bt) box.appendChild(bt);
-    box.append(scr, view, files, footer());
+    box.append(scr, view, proxySection(), files, footer());
     box.scrollTop = scroll;
     if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
   }
