@@ -390,7 +390,7 @@
     sec.append(txt("h3", "", "Mạng online (Proxy TCP)"));
     var inp = el("input", "", {
       type: "url",
-      placeholder: "wss://your-proxy.example.com/__proxy",
+      placeholder: "wss://j2me-ws-tcp-proxy.onrender.com/__proxy",
       value: config.proxy || "",
       spellcheck: false,
       autocomplete: "off"
@@ -398,7 +398,7 @@
     inp.style.cssText = "width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #39414f;border-radius:8px;background:#13161d;color:#e8ecf2;font-size:12px;";
     var saveBtn = txt("button", "", "Lưu Proxy");
     saveBtn.style.cssText = "padding:6px 10px;border:0;border-radius:8px;background:#3b6fd1;color:#fff;font-size:12px;";
-    var hint = txt("div", "sub", config.proxy ? "Đang dùng: " + config.proxy : "Chưa cấu hình proxy — game Java cần socket TCP online sẽ không kết nối được trên web tĩnh.");
+    var hint = txt("div", "sub", config.proxy ? "Đang dùng: " + config.proxy : "Mặc định: wss://j2me-ws-tcp-proxy.onrender.com/__proxy");
     saveBtn.addEventListener("click", function () {
       var val = inp.value.trim();
       config.proxy = val;

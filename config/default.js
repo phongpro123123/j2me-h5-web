@@ -53,5 +53,6 @@ var APP_BASE_DIR = "./";
 
 config.autosize = "1";
 config.logConsole = "web";
+config.proxy = "wss://j2me-ws-tcp-proxy.onrender.com/__proxy";
 
 if (config.release && !/[?&]debug=1(&|$)/.test(location.search)) console.log = function () {};
