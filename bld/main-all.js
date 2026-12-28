@@ -3042,7 +3042,7 @@ var fs = function() {
     this.changesToSync = new Map;
     this.db = null;
   };
-  Store.DBNAME = "asyncStorage";
+  Store.DBNAME = (typeof config !== "undefined" && config.storageDbName) ? config.storageDbName : "asyncStorage";
   Store.DBVERSION = 4;
   Store.DBSTORENAME_1 = "keyvaluepairs";
   Store.DBSTORENAME_2 = "fs";
@@ -14312,6 +14312,7 @@ window.onload = function() {
         (isRemote ? "Nếu là link ngoài, có thể máy chủ chặn CORS hoặc tệp không tồn tại." : "Hãy kiểm tra lại tệp .jar đã nạp.");
       var back = document.createElement("a");
       back.href = "index.html";
+      back.target = "_top";
       back.textContent = "← Quay lại thư viện";
       back.style.cssText = "margin-top:8px;padding:10px 18px;border-radius:10px;background:#3b6fd1;color:#fff;text-decoration:none;font-size:14px;font-weight:600;";
       ds.appendChild(info);

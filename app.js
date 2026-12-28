@@ -129,7 +129,7 @@
     });
     const proxy = (state.settings.jvmProxy || '').trim();
     if (proxy) q.set('proxy', proxy);
-    location.href = `main.html?${q.toString()}`;
+    location.href = `play.html?${q.toString()}`;
   }
 
   function updateClock() {
@@ -243,12 +243,23 @@
       ? `<img src="${app.iconDataUrl}" alt="${escapeHtml(app.name)}" />`
       : 'JAR';
 
+    let savedTabCount = 0;
+    if (typeof LocalJars !== 'undefined' && app.fileName) {
+      try {
+        const rawTabs = localStorage.getItem(`j2me.tabs.${LocalJars.storageId(app.fileName)}`);
+        if (rawTabs) {
+          const parsedTabs = JSON.parse(rawTabs);
+          if (parsedTabs && Array.isArray(parsedTabs.tabs)) savedTabCount = parsedTabs.tabs.length;
+        }
+      } catch (_) {}
+    }
+
     els.detailContent.innerHTML = `
       <div style="display:flex; align-items:center; gap:10px;">
         <div class="app-icon" style="width:48px; height:48px;">${iconHtml}</div>
         <div style="min-width:0; flex:1;">
           <div class="app-name" style="font-size:14px;">${escapeHtml(app.name)}</div>
-          <div class="app-desc">${escapeHtml(app.vendor)} • v${escapeHtml(app.version)}</div>
+          <div class="app-desc">${escapeHtml(app.vendor)} • v${escapeHtml(app.version)}${savedTabCount > 1 ? ` • ${savedTabCount} tab đã lưu` : ''}</div>
         </div>
       </div>
 
@@ -286,7 +297,11 @@
       if (typeof LocalJars !== 'undefined' && app.fileName) {
         try {
           await LocalJars.remove(app.fileName);
-          await LocalJars.clearData(`local:${app.fileName}`);
+          if (LocalJars.clearAllGameData) {
+            await LocalJars.clearAllGameData(`local:${app.fileName}`);
+          } else {
+            await LocalJars.clearData(`local:${app.fileName}`);
+          }
         } catch (_) {}
       }
       state.userApps = state.userApps.filter((x) => x.id !== app.id);

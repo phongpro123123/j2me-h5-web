@@ -141,7 +141,10 @@ var Files = (function () {
 
     var head = el("div", "pb-head");
     var title = el("div", "pb-title");
-    title.append(txt("b", "", tr("Файлы телефона", "Phone files")), txt("span", "", tr("Общие для всех игр: карта памяти, память телефона, сохранения", "Shared by all games: memory card, phone memory, saves")));
+    var fmSub = (typeof config !== "undefined" && config.profile && config.profile !== "default")
+      ? "Kho riêng của " + (config.tabLabel || config.profile) + " (tách biệt với các tab khác)"
+      : tr("Общие для всех игр: карта памяти, память телефона, сохранения", "Shared by all games: memory card, phone memory, saves");
+    title.append(txt("b", "", tr("Файлы телефона", "Phone files")), txt("span", "", fmSub));
     head.append(title, btn("pb-close", "✕", tr("Закрыть", "Close"), close));
 
     var tools = el("section", "fm-tools");

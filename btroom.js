@@ -26,9 +26,15 @@ var BtRoom = (function () {
     return String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, "0");
   }
 
+  function btNameKey() {
+    return (typeof config !== "undefined" && config.profile && config.profile !== "default")
+      ? "btname__p_" + config.profile
+      : "btname";
+  }
+
   function stored() {
     try {
-      return localStorage.getItem("btname");
+      return localStorage.getItem(btNameKey());
     } catch (e) {
       return null;
     }
@@ -36,7 +42,7 @@ var BtRoom = (function () {
 
   function remember(name) {
     try {
-      if (name) localStorage.setItem("btname", name);
+      if (name) localStorage.setItem(btNameKey(), name);
     } catch (e) {}
   }
 

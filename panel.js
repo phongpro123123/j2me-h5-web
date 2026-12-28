@@ -76,8 +76,14 @@
       h.appendChild(b);
     }
     var t = el("div", "pb-title");
+    var subText = sub;
+    if (!subText) {
+      if (config.tabLabel) subText = config.tabLabel + " · Dữ liệu riêng biệt";
+      else if (config.profile && config.profile !== "default") subText = "Tab riêng (" + config.profile + ") · Dữ liệu tách biệt";
+      else subText = tr("Настройки сохраняются для этой игры", "Settings are saved for this game");
+    }
     t.append(txt("b", "", title || r && r.name || config.jars.replace(/^.*[\/:]/, "").replace(/\.jar$/i, "")),
-      txt("span", "", sub || tr("Настройки сохраняются для этой игры", "Settings are saved for this game")));
+      txt("span", "", subText));
     var x = el("button", "pb-close", { title: tr("Закрыть", "Close"), textContent: "✕" });
     x.addEventListener("click", function () { toggle(false); });
     h.append(t, x);
@@ -359,7 +365,15 @@
     home.style.color = "#fff";
     home.style.border = "0";
     home.addEventListener("click", function () {
-      location.href = "index.html";
+      try {
+        if (typeof myflushAll === "function") myflushAll();
+        if (typeof fs !== "undefined" && fs.syncStore) fs.syncStore();
+      } catch (_) {}
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "j2me-go-home" }, "*");
+      } else {
+        location.href = "index.html";
+      }
     });
     var reset = txt("button", "ghost", tr("Сбросить для этой игры", "Reset for this game"));
     reset.addEventListener("click", function () {
@@ -481,7 +495,26 @@
     startSize = canvasSize();
     origStarted();
     place();
+    if (window.parent && window.parent !== window) {
+      var r = ScreenSetup.result();
+      window.parent.postMessage({
+        type: "j2me-tab-ready",
+        profile: config.profile || "default",
+        title: (r && r.name) || ""
+      }, "*");
+    }
   };
+
+  function flushSaves() {
+    try {
+      if (typeof myflushAll === "function") myflushAll();
+      if (typeof fs !== "undefined" && fs.syncStore) fs.syncStore();
+    } catch (_) {}
+  }
+  window.addEventListener("pagehide", flushSaves);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flushSaves();
+  });
 
   gear.addEventListener("click", function () { toggle(panel.hidden); });
   var backdrop = false;

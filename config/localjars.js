@@ -125,8 +125,25 @@ var LocalJars = (function () {
     return jar.replace(/[^A-Za-z0-9._-]+/g, "_");
   }
 
-  function clearData(jar) {
-    var prefix = "/RecordStore/" + storageId(jar);
+  function clearData(jar, profile) {
+    var cleanProfile = (profile || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    var isCustom = cleanProfile && cleanProfile !== "default";
+    var baseId = storageId(jar.replace(/^(jar\/|local:)/, ""));
+    var scopedId = isCustom ? (baseId + "__p_" + cleanProfile) : baseId;
+    try {
+      localStorage.removeItem("j2me.game." + scopedId);
+      localStorage.removeItem("j2me.hint." + scopedId);
+      if (isCustom) localStorage.removeItem("btname__p_" + cleanProfile);
+    } catch (e) {}
+    if (isCustom) {
+      return new Promise(function (resolve) {
+        var req = indexedDB.deleteDatabase("asyncStorage__p_" + cleanProfile);
+        req.onsuccess = req.onerror = req.onblocked = function () {
+          resolve();
+        };
+      });
+    }
+    var prefix = "/RecordStore/" + baseId;
     return new Promise(function (resolve) {
       var req = indexedDB.open("asyncStorage");
       req.onsuccess = function () {
@@ -150,10 +167,31 @@ var LocalJars = (function () {
     });
   }
 
+  function clearAllGameData(jar) {
+    var baseId = storageId(jar.replace(/^(jar\/|local:)/, ""));
+    var tasks = [clearData(jar, "default")];
+    try {
+      var raw = localStorage.getItem("j2me.tabs." + baseId);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.tabs)) {
+          parsed.tabs.forEach(function (t) {
+            if (t && t.id && t.id !== "default") {
+              tasks.push(clearData(jar, t.id));
+            }
+          });
+        }
+      }
+      localStorage.removeItem("j2me.tabs." + baseId);
+    } catch (e) {}
+    return Promise.all(tasks);
+  }
+
   return {
     PREFIX: PREFIX,
     storageId: storageId,
     clearData: clearData,
+    clearAllGameData: clearAllGameData,
     isLocal: function (jar) {
       return jar.indexOf(PREFIX) === 0;
     },

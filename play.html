@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <title>J2ME H5 — Đa tab độc lập</title>
+  <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101318">
+  <link rel="stylesheet" type="text/css" href="tabs.css">
+</head>
+
+<body>
+  <div id="mt-app">
+    <!-- Compact Left Vertical Tab Rail -->
+    <aside id="tab-rail" aria-label="Thanh đa tab game">
+      <button type="button" class="rail-btn rail-home" id="rail-home" title="Về thư viện game" aria-label="Về thư viện game">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+      </button>
+
+      <div class="rail-divider" aria-hidden="true"></div>
+
+      <div id="tab-list" role="tablist" aria-orientation="vertical" aria-label="Danh sách tab đang mở"></div>
+
+      <button type="button" class="rail-btn rail-add" id="rail-add" title="Thêm tab mới (dữ liệu riêng hoàn toàn)" aria-label="Thêm tab mới">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      </button>
+
+      <div class="rail-spacer"></div>
+
+      <button type="button" class="rail-btn rail-util" id="rail-wake" title="Giữ sáng màn hình (Wake Lock khi treo game)" aria-label="Giữ sáng màn hình" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      </button>
+
+      <button type="button" class="rail-btn rail-util" id="rail-host" title="Thông tin lưu nền &amp; Hosting 24/7" aria-label="Thông tin Hosting 24/7">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+      </button>
+
+      <button type="button" class="rail-btn rail-util rail-collapse" id="rail-collapse" title="Thu gọn thanh tab" aria-label="Thu gọn thanh tab">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+    </aside>
+
+    <!-- Floating expand pill when rail is collapsed -->
+    <button type="button" id="rail-expand" hidden title="Mở thanh đa tab" aria-label="Mở thanh đa tab">
+      <span id="rail-expand-label">1</span>
+      <span aria-hidden="true">›</span>
+    </button>
+
+    <!-- Isolated JVM iframe stack -->
+    <main id="tab-stage" aria-label="Khu vực chạy game"></main>
+  </div>
+
+  <!-- Compact floating menu for active/selected tab -->
+  <div id="tab-menu" hidden role="menu" aria-label="Tùy chọn tab">
+    <div class="tm-head">
+      <div class="tm-title" id="tm-title">Tab 1</div>
+      <div class="tm-sub" id="tm-sub">Dữ liệu riêng biệt</div>
+    </div>
+    <div class="tm-stats" id="tm-stats"></div>
+    <button type="button" class="tm-item" id="tm-rename" role="menuitem">✎ Đổi tên tab</button>
+    <button type="button" class="tm-item" id="tm-reload" role="menuitem">↻ Tải lại tab này</button>
+    <button type="button" class="tm-item" id="tm-new" role="menuitem">＋ Nhân bản tab mới (sạch dữ liệu)</button>
+    <div class="tm-sep" aria-hidden="true"></div>
+    <button type="button" class="tm-item tm-warn" id="tm-wipe" role="menuitem">⌫ Xóa dữ liệu riêng của tab</button>
+    <button type="button" class="tm-item tm-danger" id="tm-close" role="menuitem">✕ Đóng tab này</button>
+  </div>
+
+  <!-- Hosting 24/7 & Persistence Info Modal -->
+  <div id="host-modal" hidden role="dialog" aria-modal="true" aria-labelledby="host-modal-title">
+    <div class="hm-card">
+      <div class="hm-head">
+        <div>
+          <h2 id="host-modal-title">Lưu nền &amp; Hosting 24/7</h2>
+          <div class="hm-sub">Cách giữ tab hoạt động khi đóng trình duyệt</div>
+        </div>
+        <button type="button" class="hm-close" id="hm-close" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="hm-body">
+        <div class="hm-box ok">
+          <div class="hm-box-title">✓ Đã bật sẵn trên web này</div>
+          <ul>
+            <li><strong>Mỗi tab 1 dữ liệu riêng hoàn toàn:</strong> RMS (RecordStore), bộ nhớ máy, cài đặt, thuộc tính IMEI/IMSI đều tách biệt bằng IndexedDB riêng (<code>asyncStorage__p_*</code>).</li>
+            <li><strong>Chạy song song không tải lại:</strong> Chuyển tab không làm dừng hay reload tab đang chạy.</li>
+            <li><strong>Tự lưu &amp; khôi phục khi mở lại:</strong> Danh sách tab, tên tab và toàn bộ save RMS được tự động flush khi ẩn/thoát trang.</li>
+            <li><strong>Bảo vệ bộ nhớ &amp; Wake Lock:</strong> Xin quyền lưu bền vững (<code>storage.persist</code>) + nút <code>☀</code> giữ sáng màn hình khi treo máy.</li>
+          </ul>
+          <div class="hm-status" id="hm-persist-status"></div>
+        </div>
+
+        <div class="hm-box warn">
+          <div class="hm-box-title">! Giới hạn của trình duyệt (GitHub Pages)</div>
+          <p>GitHub Pages là web tĩnh chạy trực tiếp trên trình duyệt của bạn. Khi <strong>tắt hẳn trình duyệt hoặc đóng ứng dụng</strong>, hệ điều hành sẽ dừng mọi JavaScript, JVM và kết nối TCP — không có API web nào (kể cả Service Worker) giữ game chạy ngầm 24/7 trên máy client được.</p>
+        </div>
+
+        <div class="hm-box info">
+          <div class="hm-box-title">☁ Muốn treo game 24/7 như hosting thật?</div>
+          <p>Bạn cần đặt máy ảo J2ME lên một <strong>máy chủ luôn bật</strong> (VPS / Docker / Railway / Fly.io / PC nhà / Android Termux):</p>
+          <ul>
+            <li>Mỗi tab chạy 1 tiến trình giả lập headless (vd. FreeJ2ME / MicroEmulator / Chromium headless) với thư mục RMS riêng.</li>
+            <li>Web này chỉ là màn hình điều khiển từ xa qua WebSocket — tắt điện thoại/trình duyệt thì game vẫn chạy trên server, mở lại là thấy tiếp!</li>
+            <li><em>Lưu ý:</em> gói Render miễn phí dùng cho proxy hiện tại sẽ tự ngủ sau ~15 phút không có truy cập nên không thể treo 24/7 nếu không nâng cấp hoặc dùng VPS.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="mt-toast" role="status" aria-live="polite"></div>
+
+  <script src="config/localjars.js"></script>
+  <script src="tabs.js"></script>
+</body>
+
+</html>

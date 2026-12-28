@@ -5,6 +5,15 @@
     location.replace("index.html");
     return;
   }
+  config.isEmbedded = query.get("embed") === "1";
+  if (window.self === window.top && !config.isEmbedded && query.get("notabs") !== "1") {
+    location.replace("play.html" + location.search);
+    return;
+  }
+  var rawProfile = (query.get("profile") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  config.profile = rawProfile || "default";
+  config.tabLabel = (query.get("tabLabel") || "").slice(0, 32);
+  config.storageDbName = config.profile !== "default" ? ("asyncStorage__p_" + config.profile) : "asyncStorage";
   config.args = [];
   if (query.get("gldebug") === "1") config.glDebug = true;
   if (query.get("proxy")) {
@@ -15,7 +24,8 @@
       if (savedH5.jvmProxy) config.proxy = String(savedH5.jvmProxy).trim();
     } catch (e) {}
   }
-  config.gameId = LocalJars.storageId(config.jars.replace(/^(jar\/|local:)/, ""));
+  config.baseGameId = LocalJars.storageId(config.jars.replace(/^(jar\/|local:)/, ""));
+  config.gameId = config.profile !== "default" ? (config.baseGameId + "__p_" + config.profile) : config.baseGameId;
   var r = Settings.resolve(config.gameId);
   var v = r.values;
   config.urlLocked = {};
