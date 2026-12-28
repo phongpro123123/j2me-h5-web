@@ -46,6 +46,7 @@
     <input id="url-editor" class="textEditor" type="url">
   </div>
   <div id="display-container">
+    <div id="fps-badge" hidden>-- FPS</div>
     <div id="display">
       <canvas id="canvas"></canvas>
       <div id="download-screen" class="screen">
@@ -72,15 +73,15 @@
 
   <div id="keypad">
     <div id="nav">
-      <button id="choice" class="key soft"></button>
+      <button id="choice" class="key soft" title="Phím chọn trái (LSK)"><span>Chọn</span></button>
       <div id="dpad">
-        <button id="up" class="key dir"></button>
-        <button id="left" class="key dir"></button>
-        <button id="ok" class="key"></button>
-        <button id="right" class="key dir"></button>
-        <button id="down" class="key dir"></button>
+        <button id="up" class="key dir" aria-label="Lên"></button>
+        <button id="left" class="key dir" aria-label="Trái"></button>
+        <button id="ok" class="key" aria-label="OK">OK</button>
+        <button id="right" class="key dir" aria-label="Phải"></button>
+        <button id="down" class="key dir" aria-label="Xuống"></button>
       </div>
-      <button id="back" class="key soft"></button>
+      <button id="back" class="key soft" title="Phím phải / Thoát (RSK)"><span>Thoát</span></button>
       <button id="ret" class="key mini" title="Quay lại" data-en-title="Quay lại">↩</button>
       <button id="clear" class="key mini" title="Xóa (C)" data-en-title="Xóa (C)">C</button>
     </div>

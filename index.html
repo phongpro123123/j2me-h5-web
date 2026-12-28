@@ -47,18 +47,24 @@
             <!-- 1. Library View -->
             <div class="lcd-view active" id="view-library">
               <h1 class="lcd-heading">
-                <span>Thư viện J2ME</span>
-                <span class="count-tag" id="library-count">4 mục</span>
+                <span>Thư viện .JAR</span>
+                <span class="count-tag" id="library-count">0 game</span>
               </h1>
-              <p class="lcd-subheading">Chọn game có sẵn để chơi ngay hoặc ứng dụng .JAR bạn đã nạp từ thiết bị.</p>
+              <p class="lcd-subheading">Chỉ hiển thị tệp Java <code>.JAR</code> thật của bạn — hỗ trợ đa tab riêng dữ liệu, màn hình sắc nét FPS cao.</p>
 
               <div id="user-jar-section" style="display:none; flex-direction:column; gap:6px;">
-                <div style="font-size:10px; font-weight:700; color:#f0cf7b; text-transform:uppercase; letter-spacing:0.06em;">Tệp .JAR đã nạp</div>
                 <div class="app-list" id="user-jar-list"></div>
               </div>
 
-              <div style="font-size:10px; font-weight:700; color:#98acb8; text-transform:uppercase; letter-spacing:0.06em; margin-top:2px;">Game Java cổ điển (chơi ngay)</div>
-              <div class="app-list" id="builtin-list"></div>
+              <div id="library-empty" class="detail-box empty-library-card" style="text-align:center; padding:16px 12px; gap:9px;">
+                <div style="font-size:26px; line-height:1;">📱</div>
+                <div style="font-size:13px; font-weight:700; color:#eef3f8;">Chưa có game .JAR nào</div>
+                <div class="setting-hint">Nạp tệp <code>.jar</code> từ máy hoặc dán link tải trực tiếp để chơi bằng máy ảo J2ME thật.</div>
+                <div class="btn-row" style="margin-top:2px;">
+                  <button type="button" class="btn-primary" id="btn-empty-import">＋ Nạp tệp .JAR</button>
+                  <button type="button" class="btn-secondary" id="btn-empty-url">Dán link online</button>
+                </div>
+              </div>
             </div>
 
             <!-- 2. Import JAR View -->
@@ -210,6 +216,54 @@
                 </div>
                 <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
                   <div>
+                    <div class="setting-label" style="font-size:11px;">Phóng to màn hình</div>
+                    <div class="setting-hint">Tối đa để màn hình game to rõ nhất</div>
+                  </div>
+                  <select class="setting-select" id="set-jvm-scale">
+                    <option value="99">Tối đa</option>
+                    <option value="3">×3</option>
+                    <option value="2">×2</option>
+                    <option value="1.5">×1.5</option>
+                    <option value="1">×1</option>
+                  </select>
+                </div>
+                <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <div>
+                    <div class="setting-label" style="font-size:11px;">Độ nét hình ảnh</div>
+                    <div class="setting-hint">Pixel sắc nét không bị nhòe khi phóng</div>
+                  </div>
+                  <select class="setting-select" id="set-jvm-render">
+                    <option value="sharp">Sắc nét (Pixel)</option>
+                    <option value="smooth">Mượt (Lọc ảnh)</option>
+                  </select>
+                </div>
+                <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <div>
+                    <div class="setting-label" style="font-size:11px;">Giới hạn FPS</div>
+                    <div class="setting-hint">VSync để chạy mượt theo tần số màn hình</div>
+                  </div>
+                  <select class="setting-select" id="set-jvm-fps">
+                    <option value="0">Tối đa (VSync)</option>
+                    <option value="60">60 FPS</option>
+                    <option value="45">45 FPS</option>
+                    <option value="30">30 FPS</option>
+                    <option value="25">25 FPS</option>
+                    <option value="20">20 FPS</option>
+                    <option value="15">15 FPS</option>
+                  </select>
+                </div>
+                <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <div>
+                    <div class="setting-label" style="font-size:11px;">Hiện chỉ số FPS</div>
+                    <div class="setting-hint">Hiện tốc độ khung hình ở góc màn hình</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="set-jvm-showfps" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+                <div class="setting-row" style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <div>
                     <div class="setting-label" style="font-size:11px;">Trình biên dịch JIT</div>
                     <div class="setting-hint">Tăng tốc game Java nặng</div>
                   </div>
@@ -264,10 +318,6 @@
               </div>
             </div>
 
-            <!-- 6. Active Game / LCD Canvas Runner View -->
-            <div class="runner-view" id="view-runner">
-              <canvas id="j2me-canvas" width="240" height="320" class="pixelated"></canvas>
-            </div>
           </div>
 
           <!-- Toast -->
@@ -341,7 +391,6 @@
   <script src="config/localjars.js"></script>
   <script src="audio.js"></script>
   <script src="jar-parser.js"></script>
-  <script src="games.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

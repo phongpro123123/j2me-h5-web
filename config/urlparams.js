@@ -28,22 +28,26 @@
   config.gameId = config.profile !== "default" ? (config.baseGameId + "__p_" + config.profile) : config.baseGameId;
   var r = Settings.resolve(config.gameId);
   var v = r.values;
+  var lockParams = query.get("lock") === "1";
   config.urlLocked = {};
   Settings.keys.forEach(function (k) {
     if (query.has(k)) {
       v[k] = query.get(k);
-      config.urlLocked[k] = true;
+      if (lockParams) config.urlLocked[k] = true;
     }
   });
   config.screenMode = v.screen === "auto" || v.screen === "fit" ? v.screen : Settings.parse(v.screen) ? "manual" : "auto";
   config.screen = config.screenMode === "manual" ? v.screen : config.screenMode === "fit" ? "" : "240x320";
-  config.scale = parseFloat(v.scale) || 1;
+  config.scale = parseFloat(v.scale) || 99;
   config.keypad = v.keypad | 0;
+  config.keypadOpacity = parseFloat(v.keypadOpacity) || 1;
   config.rotate = v.rotate | 0;
   config.jit = v.jit !== "0";
   config.fps = v.fps | 0;
+  config.renderMode = v.renderMode === "smooth" ? "smooth" : "sharp";
+  config.showFps = v.showFps === "1";
   var platform = Settings.platforms[v.platform];
-  config.platform = platform ? platform.ua : v.platform || Settings.platforms.se.ua;
-  config.keys = (platform || Settings.platforms.se).keys;
+  config.platform = platform ? platform.ua : v.platform || Settings.platforms.nokia.ua;
+  config.keys = (platform || Settings.platforms.nokia).keys;
   config.props = Settings.props(config.gameId);
 })();

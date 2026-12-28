@@ -396,12 +396,12 @@ var ScreenSetup = (function () {
     var bar = document.createElement("div");
     bar.className = "screen-hint";
     var text = document.createElement("span");
-    text.textContent = tr("Игра рисует только в углу " + size.replace("x", "×") + ". Поставить этот размер?", "The game only draws in a " + size.replace("x", "×") + " corner. Use this size?");
+    text.textContent = "Game chỉ vẽ trong khung " + size.replace("x", "×") + ". Đổi sang kích thước này?";
     var yes = document.createElement("button");
-    yes.textContent = tr("Поставить", "Apply");
+    yes.textContent = "Áp dụng";
     var no = document.createElement("button");
     no.className = "ghost";
-    no.textContent = tr("Не надо", "No");
+    no.textContent = "Bỏ qua";
     bar.append(text, yes, no);
     document.body.appendChild(bar);
     yes.addEventListener("click", function () {

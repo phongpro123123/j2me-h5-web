@@ -6453,7 +6453,11 @@ if (typeof module !== "undefined" && module.exports) {
     gamesca = s;
     deviceCanvas.style.width = Math.floor(w * s) + "px";
     deviceCanvas.style.height = Math.floor(h * s) + "px";
-    deviceCanvas.style.imageRendering = s >= 2 && s % 1 === 0 ? "pixelated" : "";
+    var sharp = config.renderMode !== "smooth";
+    deviceCanvas.style.imageRendering = sharp ? "pixelated" : "auto";
+    if (window.MIDP && MIDP.deviceContext) {
+      MIDP.deviceContext.imageSmoothingEnabled = !sharp;
+    }
     if (deviceCanvas.parentNode.classList.contains("lc-host")) {
       deviceCanvas.parentNode.style.transform = config.rotate ? "rotate(" + config.rotate + "deg)" : "";
     }
@@ -8325,6 +8329,7 @@ var currentlyFocusedTextEditor;
   document.addEventListener("visibilitychange", function() {
     if (vsyncPending) requestVsync();
   });
+  var _fpsFrames = 0, _fpsLast = performance.now();
   function onVsync() {
     var gap = config.fps > 0 ? 1000 / config.fps : 0, now = performance.now();
     lastVsync = gap && now - lastVsync < 2 * gap ? lastVsync + gap : now;
@@ -8337,6 +8342,15 @@ var currentlyFocusedTextEditor;
     presentedThisFrame = true;
     vsyncPending = true;
     requestVsync();
+    _fpsFrames++;
+    if (now - _fpsLast >= 500) {
+      var fpsVal = Math.round((_fpsFrames * 1000) / (now - _fpsLast));
+      window.__j2meFps = fpsVal;
+      var badge = document.getElementById("fps-badge");
+      if (badge && !badge.hidden) badge.textContent = fpsVal + " FPS";
+      _fpsFrames = 0;
+      _fpsLast = now;
+    }
     for (var i = 0; i < w.length; i++) w[i]();
   }
   function swapRB(pixel) {

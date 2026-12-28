@@ -1,4 +1,4 @@
-const CACHE_NAME = 'j2me-h5-runtime-v6';
+const CACHE_NAME = 'j2me-h5-runtime-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,6 @@ const CORE_ASSETS = [
   './tabs.css',
   './tabs.js',
   './audio.js',
-  './games.js',
   './jar-parser.js',
   './app.js',
   './manifest.webmanifest',

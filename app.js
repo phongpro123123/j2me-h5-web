@@ -1,15 +1,11 @@
 /**
- * J2ME H5 Web Loader - Main UI & Runner Controller
+ * J2ME H5 Web Loader - Real JAR Library & Settings Controller
  */
 (() => {
   const state = {
     tab: 'library',
     userApps: [],
     selectedApp: null,
-    activeRunner: null,
-    heldKeys: new Set(),
-    lastFrame: 0,
-    rafId: null,
     settings: {
       skin: 'slate',
       keypad: 'full',
@@ -19,6 +15,10 @@
       vibrate: true,
       jvmScreen: 'auto',
       jvmPlatform: 'nokia',
+      jvmScale: '99',
+      jvmRender: 'sharp',
+      jvmFps: '0',
+      jvmShowFps: false,
       jvmJit: true,
       jvmProxy: '',
     },
@@ -31,11 +31,11 @@
     osNav: document.getElementById('os-nav'),
     toast: document.getElementById('lcd-toast'),
     keypadDeck: document.getElementById('keypad-deck'),
-    canvas: document.getElementById('j2me-canvas'),
-    runnerView: document.getElementById('view-runner'),
-    builtinList: document.getElementById('builtin-list'),
     userJarSection: document.getElementById('user-jar-section'),
     userJarList: document.getElementById('user-jar-list'),
+    libraryEmpty: document.getElementById('library-empty'),
+    btnEmptyImport: document.getElementById('btn-empty-import'),
+    btnEmptyUrl: document.getElementById('btn-empty-url'),
     libraryCount: document.getElementById('library-count'),
     dropzone: document.getElementById('jar-dropzone'),
     fileInput: document.getElementById('jar-file-input'),
@@ -59,11 +59,14 @@
     setVibrate: document.getElementById('set-vibrate'),
     setJvmScreen: document.getElementById('set-jvm-screen'),
     setJvmPlatform: document.getElementById('set-jvm-platform'),
+    setJvmScale: document.getElementById('set-jvm-scale'),
+    setJvmRender: document.getElementById('set-jvm-render'),
+    setJvmFps: document.getElementById('set-jvm-fps'),
+    setJvmShowFps: document.getElementById('set-jvm-showfps'),
     setJvmJit: document.getElementById('set-jvm-jit'),
     setJvmProxy: document.getElementById('set-jvm-proxy'),
   };
 
-  const ctx = els.canvas.getContext('2d');
   let toastTimer = null;
 
   function showToast(msg) {
@@ -85,25 +88,20 @@
     try {
       const saved = JSON.parse(localStorage.getItem('j2me_h5_settings') || '{}');
       Object.assign(state.settings, saved);
-    } catch (_) {
-      // ignore
-    }
+    } catch (_) {}
     applySettings();
   }
 
   function saveSettings() {
     try {
       localStorage.setItem('j2me_h5_settings', JSON.stringify(state.settings));
-    } catch (_) {
-      // ignore
-    }
+    } catch (_) {}
   }
 
   function applySettings() {
     document.body.dataset.skin = state.settings.skin;
     els.keypadDeck.classList.toggle('hidden', state.settings.keypad === 'hidden');
     els.keypadDeck.classList.toggle('compact', state.settings.keypad === 'compact');
-    els.canvas.classList.toggle('pixelated', state.settings.pixel);
     els.lcdScreen.classList.toggle('scanlines', state.settings.scanlines);
     RetroAudio.setEnabled(state.settings.sound);
     els.btnToggleSound.textContent = state.settings.sound ? 'Âm' : 'Tắt';
@@ -116,17 +114,31 @@
     els.setVibrate.checked = state.settings.vibrate;
     if (els.setJvmScreen) els.setJvmScreen.value = state.settings.jvmScreen || 'auto';
     if (els.setJvmPlatform) els.setJvmPlatform.value = state.settings.jvmPlatform || 'nokia';
+    if (els.setJvmScale) els.setJvmScale.value = state.settings.jvmScale || '99';
+    if (els.setJvmRender) els.setJvmRender.value = state.settings.jvmRender || 'sharp';
+    if (els.setJvmFps) els.setJvmFps.value = state.settings.jvmFps || '0';
+    if (els.setJvmShowFps) els.setJvmShowFps.checked = Boolean(state.settings.jvmShowFps);
     if (els.setJvmJit) els.setJvmJit.checked = state.settings.jvmJit !== false;
     if (els.setJvmProxy) els.setJvmProxy.value = state.settings.jvmProxy || '';
   }
 
+  function syncGlobalJvmDefaults() {
+    try {
+      const cur = JSON.parse(localStorage.getItem('j2me.settings') || '{}');
+      cur.screen = state.settings.jvmScreen || 'auto';
+      cur.scale = state.settings.jvmScale || '99';
+      cur.fps = state.settings.jvmFps || '0';
+      cur.renderMode = state.settings.jvmRender || 'sharp';
+      cur.showFps = state.settings.jvmShowFps ? '1' : '0';
+      cur.jit = state.settings.jvmJit === false ? '0' : '1';
+      cur.platform = state.settings.jvmPlatform || 'nokia';
+      localStorage.setItem('j2me.settings', JSON.stringify(cur));
+    } catch (_) {}
+  }
+
   function launchJvm(jarTarget) {
-    const q = new URLSearchParams({
-      jar: jarTarget,
-      screen: state.settings.jvmScreen || 'auto',
-      platform: state.settings.jvmPlatform || 'nokia',
-      jit: state.settings.jvmJit === false ? '0' : '1',
-    });
+    syncGlobalJvmDefaults();
+    const q = new URLSearchParams({ jar: jarTarget });
     const proxy = (state.settings.jvmProxy || '').trim();
     if (proxy) q.set('proxy', proxy);
     location.href = `play.html?${q.toString()}`;
@@ -141,14 +153,6 @@
 
   function switchView(viewName) {
     document.querySelectorAll('.lcd-view').forEach((v) => v.classList.remove('active'));
-    els.runnerView.classList.remove('active');
-
-    if (viewName === 'runner') {
-      els.runnerView.classList.add('active');
-      els.osNav.style.display = 'none';
-      return;
-    }
-
     els.osNav.style.display = 'grid';
     const target = document.getElementById(`view-${viewName}`);
     if (target) target.classList.add('active');
@@ -164,66 +168,54 @@
     els.statusMode.textContent = 'MIDP-2.0';
   }
 
+  function getSavedTabCount(fileName) {
+    if (typeof LocalJars === 'undefined' || !fileName) return 0;
+    try {
+      const rawTabs = localStorage.getItem(`j2me.tabs.${LocalJars.storageId(fileName)}`);
+      if (rawTabs) {
+        const parsed = JSON.parse(rawTabs);
+        if (parsed && Array.isArray(parsed.tabs)) return parsed.tabs.length;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
   function renderLibrary() {
-    const total = J2MEGames.catalog.length + state.userApps.length;
-    els.libraryCount.textContent = `${total} mục`;
+    const total = state.userApps.length;
+    els.libraryCount.textContent = `${total} game`;
 
-    // Built-in playable games
-    els.builtinList.innerHTML = '';
-    J2MEGames.catalog.forEach((item) => {
-      const hs = J2MEGames.getHighScore(item.gameKey);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'app-card';
-      btn.id = `app-${item.id}`;
-      const initials = item.name
-        .split(' ')
-        .slice(0, 2)
-        .map((w) => w[0])
-        .join('')
-        .toUpperCase();
-      btn.innerHTML = `
-        <div class="app-icon" style="background:${item.color};">${escapeHtml(initials)}</div>
-        <div class="app-meta">
-          <div class="app-name">${escapeHtml(item.name)}</div>
-          <div class="app-desc">${escapeHtml(item.vendor)} • v${escapeHtml(item.version)}</div>
-        </div>
-        <div class="app-right">
-          <span class="mini-badge">${escapeHtml(item.badge)}</span>
-          ${hs > 0 ? `<span class="mini-score">★ ${hs}</span>` : ''}
-        </div>
-      `;
-      btn.addEventListener('click', () => startRunner(item.create()));
-      els.builtinList.appendChild(btn);
-    });
-
-    // User imported JARs
-    if (state.userApps.length > 0) {
+    if (total > 0) {
       els.userJarSection.style.display = 'flex';
+      if (els.libraryEmpty) els.libraryEmpty.style.display = 'none';
       els.userJarList.innerHTML = '';
       state.userApps.forEach((app) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'app-card';
+        const tabCount = getSavedTabCount(app.fileName);
+        const card = document.createElement('div');
+        card.className = 'app-card app-card-row';
         const iconHtml = app.iconDataUrl
           ? `<img src="${app.iconDataUrl}" alt="${escapeHtml(app.name)}" />`
           : 'JAR';
-        btn.innerHTML = `
-          <div class="app-icon">${iconHtml}</div>
-          <div class="app-meta">
-            <div class="app-name">${escapeHtml(app.name)}</div>
-            <div class="app-desc">${escapeHtml(app.vendor)} • ${escapeHtml(app.sizeFormatted)}</div>
-          </div>
-          <div class="app-right">
-            <span class="mini-badge jar">.JAR</span>
-            <span class="mini-score">${app.stats.classCount} cls</span>
+        card.innerHTML = `
+          <button type="button" class="app-card-main">
+            <div class="app-icon">${iconHtml}</div>
+            <div class="app-meta">
+              <div class="app-name">${escapeHtml(app.name)}</div>
+              <div class="app-desc">${escapeHtml(app.vendor)} • ${escapeHtml(app.sizeFormatted)}${tabCount > 1 ? ` • ${tabCount} tab` : ''}</div>
+            </div>
+          </button>
+          <div class="app-quick-actions">
+            <button type="button" class="mini-play-btn" title="Chơi ngay">▶</button>
+            <button type="button" class="mini-cfg-btn" title="Chi tiết &amp; cấu hình">⚙</button>
           </div>
         `;
-        btn.addEventListener('click', () => openJarDetail(app));
-        els.userJarList.appendChild(btn);
+        card.querySelector('.app-card-main').addEventListener('click', () => launchJvm(`local:${app.fileName}`));
+        card.querySelector('.mini-play-btn').addEventListener('click', () => launchJvm(`local:${app.fileName}`));
+        card.querySelector('.mini-cfg-btn').addEventListener('click', () => openJarDetail(app));
+        els.userJarList.appendChild(card);
       });
     } else {
       els.userJarSection.style.display = 'none';
+      if (els.libraryEmpty) els.libraryEmpty.style.display = 'flex';
     }
   }
 
@@ -243,16 +235,7 @@
       ? `<img src="${app.iconDataUrl}" alt="${escapeHtml(app.name)}" />`
       : 'JAR';
 
-    let savedTabCount = 0;
-    if (typeof LocalJars !== 'undefined' && app.fileName) {
-      try {
-        const rawTabs = localStorage.getItem(`j2me.tabs.${LocalJars.storageId(app.fileName)}`);
-        if (rawTabs) {
-          const parsedTabs = JSON.parse(rawTabs);
-          if (parsedTabs && Array.isArray(parsedTabs.tabs)) savedTabCount = parsedTabs.tabs.length;
-        }
-      } catch (_) {}
-    }
+    const savedTabCount = getSavedTabCount(app.fileName);
 
     els.detailContent.innerHTML = `
       <div style="display:flex; align-items:center; gap:10px;">
@@ -264,11 +247,11 @@
       </div>
 
       <div class="btn-row">
-        <button type="button" class="btn-primary" id="btn-play-real-jvm">Chơi ngay (JVM thật)</button>
+        <button type="button" class="btn-primary" id="btn-play-real-jvm">▶ Chơi ngay (JVM thật)</button>
         <button type="button" class="btn-danger" id="btn-delete-jar" style="flex:0 0 74px;">Xóa</button>
       </div>
 
-      <button type="button" class="btn-secondary" id="btn-launch-jar-viewer">Xem ảnh &amp; Manifest trên LCD</button>
+      <button type="button" class="btn-secondary" id="btn-open-jvm-settings">⚙ Chỉnh độ phân giải / FPS / phím mặc định</button>
 
       <div class="detail-box">
         <div class="detail-kv"><span class="detail-k">Tệp nguồn</span><span class="detail-v">${escapeHtml(app.fileName)}</span></div>
@@ -288,8 +271,8 @@
       launchJvm(`local:${app.fileName}`);
     });
 
-    document.getElementById('btn-launch-jar-viewer').addEventListener('click', () => {
-      startRunner(J2MEGames.createJarViewer(app));
+    document.getElementById('btn-open-jvm-settings').addEventListener('click', () => {
+      switchView('settings');
     });
 
     document.getElementById('btn-delete-jar').addEventListener('click', async () => {
@@ -307,53 +290,10 @@
       state.userApps = state.userApps.filter((x) => x.id !== app.id);
       renderLibrary();
       switchView('library');
-      showToast('Đã xóa tệp JAR khỏi thư viện.');
+      showToast('Đã xóa tệp JAR và toàn bộ dữ liệu tab.');
     });
 
     switchView('detail');
-  }
-
-  /* ----------------------------------------------------------------
-   * Game / LCD Runner Loop
-   * ---------------------------------------------------------------- */
-  function startRunner(runner) {
-    stopRunner();
-    state.activeRunner = runner;
-    state.heldKeys.clear();
-    els.statusMode.textContent = (runner.title || 'J2ME').slice(0, 14);
-    switchView('runner');
-    syncSoftKeyLabels();
-    RetroAudio.boot();
-
-    state.lastFrame = performance.now();
-    const tick = (now) => {
-      if (!state.activeRunner) return;
-      const dt = Math.min(50, now - state.lastFrame);
-      state.lastFrame = now;
-      state.activeRunner.update(dt, state.heldKeys);
-      ctx.imageSmoothingEnabled = !state.settings.pixel;
-      state.activeRunner.render(ctx);
-      syncSoftKeyLabels();
-      state.rafId = requestAnimationFrame(tick);
-    };
-    state.rafId = requestAnimationFrame(tick);
-  }
-
-  function stopRunner() {
-    if (state.rafId) {
-      cancelAnimationFrame(state.rafId);
-      state.rafId = null;
-    }
-    state.activeRunner = null;
-    state.heldKeys.clear();
-    renderLibrary();
-  }
-
-  function syncSoftKeyLabels() {
-    if (!state.activeRunner || !state.activeRunner.getSoftLabels) return;
-    const lbl = state.activeRunner.getSoftLabels();
-    els.keyLsk.textContent = lbl.left || 'Chọn';
-    els.keyRsk.textContent = lbl.right || 'Thoát';
   }
 
   function handleVirtualKeyDown(key) {
@@ -362,46 +302,27 @@
       try { navigator.vibrate(10); } catch (_) {}
     }
 
-    if (key === 'END') {
-      if (state.activeRunner) {
-        stopRunner();
-      }
+    if (key === 'END' || (key === 'RSK' && state.tab !== 'library')) {
       switchView('library');
       return;
     }
 
-    if (key === 'CALL') {
-      key = 'OK';
-    }
-
-    if (state.activeRunner) {
-      if (key === 'RSK') {
-        stopRunner();
-        switchView('library');
-        return;
+    if (key === 'CALL' || key === 'OK') {
+      if (state.tab === 'library' && state.userApps.length > 0) {
+        launchJvm(`local:${state.userApps[0].fileName}`);
+      } else if (state.tab === 'library') {
+        switchView('import');
       }
-      state.heldKeys.add(key);
-      state.activeRunner.onKeyDown(key);
       return;
     }
 
-    // Basic keypad navigation while browsing menus
-    if (key === 'RSK' && state.tab !== 'library') {
-      switchView('library');
-    } else if (key === 'RIGHT') {
-      const order = ['library', 'import', 'settings', 'keys'];
-      const i = order.indexOf(state.tab);
+    const order = ['library', 'import', 'settings', 'keys'];
+    const i = order.indexOf(state.tab);
+    if (i >= 0 && key === 'RIGHT') {
       switchView(order[(i + 1) % order.length]);
-    } else if (key === 'LEFT') {
-      const order = ['library', 'import', 'settings', 'keys'];
-      const i = order.indexOf(state.tab);
+    } else if (i >= 0 && key === 'LEFT') {
       switchView(order[(i - 1 + order.length) % order.length]);
     }
-  }
-
-  function handleVirtualKeyUp(key) {
-    if (key === 'CALL') key = 'OK';
-    state.heldKeys.delete(key);
   }
 
   /* ----------------------------------------------------------------
@@ -437,7 +358,7 @@
       state.userApps.unshift(app);
       renderLibrary();
       els.importStatus.textContent = `✓ Sẵn sàng chạy JVM thật: ${app.name}`;
-      showToast(`Đã nạp "${app.name}" — bấm Chơi ngay!`);
+      showToast(`Đã nạp "${app.name}" — bấm ▶ để chơi!`);
       openJarDetail(app);
     } catch (err) {
       els.importStatus.textContent = `Lỗi: ${err.message}`;
@@ -492,13 +413,9 @@
     els.importStatus.textContent = 'Đang tải tệp .JAR từ link online…';
     try {
       const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const blob = await resp.blob();
-      if (!blob.size) {
-        throw new Error('Tệp tải về rỗng');
-      }
+      if (!blob.size) throw new Error('Tệp tải về rỗng');
       const fileName = guessJarFileName(url);
       const file = new File([blob], fileName, { type: 'application/java-archive' });
       await processFiles([file]);
@@ -514,7 +431,6 @@
   }
 
   function bindEvents() {
-    // Nav tabs
     document.querySelectorAll('.os-nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         RetroAudio.click();
@@ -522,12 +438,26 @@
       });
     });
 
+    if (els.btnEmptyImport) {
+      els.btnEmptyImport.addEventListener('click', () => {
+        RetroAudio.click();
+        switchView('import');
+        setTimeout(() => els.fileInput && els.fileInput.click(), 60);
+      });
+    }
+    if (els.btnEmptyUrl) {
+      els.btnEmptyUrl.addEventListener('click', () => {
+        RetroAudio.click();
+        switchView('import');
+        setTimeout(() => els.jarUrlInput && els.jarUrlInput.focus(), 60);
+      });
+    }
+
     els.btnDetailBack.addEventListener('click', () => {
       RetroAudio.click();
       switchView('library');
     });
 
-    // Top bezel quick toggles
     els.btnToggleKeypad.addEventListener('click', () => {
       RetroAudio.click();
       const order = ['full', 'compact', 'hidden'];
@@ -546,7 +476,6 @@
       showToast(state.settings.sound ? 'Đã bật âm thanh' : 'Đã tắt âm thanh');
     });
 
-    // Dropzone & file input
     els.dropzone.addEventListener('click', () => els.fileInput.click());
     els.dropzone.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -575,7 +504,6 @@
       processFiles(e.dataTransfer.files);
     });
 
-    // Settings controls
     els.setSkin.addEventListener('change', () => {
       state.settings.skin = els.setSkin.value;
       applySettings();
@@ -614,15 +542,40 @@
     if (els.setJvmPlatform) {
       els.setJvmPlatform.addEventListener('change', () => {
         state.settings.jvmPlatform = els.setJvmPlatform.value;
+        syncGlobalJvmDefaults();
         saveSettings();
       });
     }
-    if (els.btnPlayUrl) {
-      els.btnPlayUrl.addEventListener('click', playJarUrl);
+    if (els.setJvmScale) {
+      els.setJvmScale.addEventListener('change', () => {
+        state.settings.jvmScale = els.setJvmScale.value;
+        syncGlobalJvmDefaults();
+        saveSettings();
+      });
     }
-    if (els.btnSaveUrl) {
-      els.btnSaveUrl.addEventListener('click', downloadJarUrl);
+    if (els.setJvmRender) {
+      els.setJvmRender.addEventListener('change', () => {
+        state.settings.jvmRender = els.setJvmRender.value;
+        syncGlobalJvmDefaults();
+        saveSettings();
+      });
     }
+    if (els.setJvmFps) {
+      els.setJvmFps.addEventListener('change', () => {
+        state.settings.jvmFps = els.setJvmFps.value;
+        syncGlobalJvmDefaults();
+        saveSettings();
+      });
+    }
+    if (els.setJvmShowFps) {
+      els.setJvmShowFps.addEventListener('change', () => {
+        state.settings.jvmShowFps = els.setJvmShowFps.checked;
+        syncGlobalJvmDefaults();
+        saveSettings();
+      });
+    }
+    if (els.btnPlayUrl) els.btnPlayUrl.addEventListener('click', playJarUrl);
+    if (els.btnSaveUrl) els.btnSaveUrl.addEventListener('click', downloadJarUrl);
     if (els.jarUrlInput) {
       els.jarUrlInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -634,6 +587,7 @@
     if (els.setJvmJit) {
       els.setJvmJit.addEventListener('change', () => {
         state.settings.jvmJit = els.setJvmJit.checked;
+        syncGlobalJvmDefaults();
         saveSettings();
       });
     }
@@ -644,7 +598,6 @@
       });
     }
 
-    // Virtual Keypad Pointer Events
     document.querySelectorAll('[data-key]').forEach((btn) => {
       const key = btn.dataset.key;
       const press = (e) => {
@@ -654,7 +607,6 @@
       };
       const release = () => {
         btn.classList.remove('pressed');
-        handleVirtualKeyUp(key);
       };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
@@ -662,7 +614,6 @@
       btn.addEventListener('pointercancel', release);
     });
 
-    // Physical Keyboard Mapping
     const keyMap = {
       ArrowUp: 'UP', w: 'UP', W: 'UP',
       ArrowDown: 'DOWN', s: 'DOWN', S: 'DOWN',
@@ -671,9 +622,6 @@
       Enter: 'OK', ' ': 'OK',
       q: 'LSK', Q: 'LSK', F1: 'LSK',
       e: 'RSK', E: 'RSK', F2: 'RSK', Escape: 'RSK',
-      0: '0', 1: '1', 2: '2', 3: '3', 4: '4',
-      5: '5', 6: '6', 7: '7', 8: '8', 9: '9',
-      '*': '*', '#': '#',
     };
 
     window.addEventListener('keydown', (e) => {
@@ -681,17 +629,7 @@
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       const mapped = keyMap[e.key];
       if (!mapped) return;
-      if (state.activeRunner || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
-        e.preventDefault();
-      }
-      if (!e.repeat) {
-        handleVirtualKeyDown(mapped);
-      }
-    });
-
-    window.addEventListener('keyup', (e) => {
-      const mapped = keyMap[e.key];
-      if (mapped) handleVirtualKeyUp(mapped);
+      if (!e.repeat) handleVirtualKeyDown(mapped);
     });
   }
 

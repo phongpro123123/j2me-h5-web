@@ -2,7 +2,18 @@ var Settings = (function () {
   var GLOBAL = "j2me.settings";
   var GAME = "j2me.game.";
   var phone = window.matchMedia && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 800;
-  var DEFAULTS = { screen: "auto", scale: "2", keypad: phone ? "1" : "3", rotate: "0", fps: "0", jit: "1", platform: "se" };
+  var DEFAULTS = {
+    screen: "auto",
+    scale: "99",
+    keypad: phone ? "2" : "2",
+    keypadOpacity: "1",
+    rotate: "0",
+    fps: "0",
+    renderMode: "sharp",
+    showFps: "0",
+    jit: "1",
+    platform: "nokia"
+  };
   var STD = { up: -1, down: -2, left: -3, right: -4, ok: -5, soft1: -6, soft2: -7, clear: -8, back: -11 };
   var PLATFORMS = {
     se: { ua: "SonyEricssonK800i/R1KG001", keys: STD },
@@ -14,28 +25,40 @@ var Settings = (function () {
   };
   var OPTIONS = {
     scale: {
-      label: tr("Масштаб", "Scale"),
-      items: [["0.5", "×0.5"], ["0.75", "×0.75"], ["1", "×1"], ["1.5", "×1.5"], ["2", "×2"], ["3", "×3"], ["99", tr("Максимальный", "Maximum")]]
+      label: "Phóng to",
+      items: [["0.5", "×0.5"], ["0.75", "×0.75"], ["1", "×1"], ["1.5", "×1.5"], ["2", "×2"], ["3", "×3"], ["99", "Tối đa"]]
     },
-    rotate: {
-      label: tr("Поворот", "Rotation"),
-      items: [["0", tr("Нет", "None")], ["90", tr("90° по часовой", "90° clockwise")], ["-90", tr("90° против часовой", "90° counter-clockwise")]]
-    },
-    keypad: {
-      label: tr("Клавиатура", "Keypad"),
-      items: [["0", tr("Скрыта", "Hidden")], ["1", tr("Маленькая", "Small")], ["2", tr("Средняя", "Medium")], ["3", tr("Большая", "Large")], ["4", tr("Огромная", "Huge")]]
+    renderMode: {
+      label: "Độ nét ảnh",
+      items: [["sharp", "Sắc nét (Pixel)"], ["smooth", "Mượt (Lọc ảnh)"]]
     },
     fps: {
-      label: tr("Частота кадров", "Frame rate"),
-      items: [["0", tr("Без ограничения", "Unlimited")], ["15", "15"], ["20", "20"], ["25", "25"], ["30", "30"]]
+      label: "Giới hạn FPS",
+      items: [["0", "Tối đa (VSync)"], ["60", "60 FPS"], ["45", "45 FPS"], ["30", "30 FPS"], ["25", "25 FPS"], ["20", "20 FPS"], ["15", "15 FPS"]]
+    },
+    showFps: {
+      label: "Hiện FPS",
+      items: [["0", "Tắt"], ["1", "Bật"]]
+    },
+    rotate: {
+      label: "Xoay màn hình",
+      items: [["0", "Không"], ["90", "90° thuận chiều"], ["-90", "90° ngược chiều"]]
+    },
+    keypad: {
+      label: "Bàn phím ảo",
+      items: [["0", "Ẩn"], ["1", "Nhỏ"], ["2", "Vừa"], ["3", "Lớn"], ["4", "Rất lớn"]]
+    },
+    keypadOpacity: {
+      label: "Độ rõ phím",
+      items: [["1", "Đậm (100%)"], ["0.82", "Rõ (82%)"], ["0.62", "Mờ (62%)"]]
     },
     jit: {
-      label: tr("Ускорение", "Acceleration"),
-      items: [["1", tr("Включено", "On")], ["0", tr("Выключено", "Off")]]
+      label: "Tăng tốc JIT",
+      items: [["1", "Bật"], ["0", "Tắt"]]
     },
     platform: {
-      label: tr("Платформа", "Platform"),
-      items: [["se", "Sony Ericsson"], ["nokia", "Nokia"], ["samsung", "Samsung"], ["siemens", "Siemens"], ["motorola", "Motorola"], ["lg", "LG"]]
+      label: "Hệ máy (phím)",
+      items: [["nokia", "Nokia"], ["se", "Sony Ericsson"], ["samsung", "Samsung"], ["siemens", "Siemens"], ["motorola", "Motorola"], ["lg", "LG"]]
     }
   };
   var SYSPROPS = [
@@ -47,9 +70,9 @@ var Settings = (function () {
     [240, 260], [240, 320], [240, 400], [240, 432], [320, 480], [352, 416], [360, 640], [480, 640], [480, 800]
   ];
   var PRESETS = [
-    { title: tr("Кнопочные", "Keypad phones"), items: ["128x128", "128x160", "176x208", "176x220", "208x208", "240x320", "352x416"] },
-    { title: tr("Альбомные", "Landscape"), items: ["220x176", "320x240", "400x240", "416x352", "640x360", "800x480"] },
-    { title: tr("Сенсорные", "Touch"), items: ["240x400", "240x432", "320x480", "360x640", "480x640", "480x800"] }
+    { title: "Máy phím bấm", items: ["128x128", "128x160", "176x208", "176x220", "208x208", "240x320", "352x416"] },
+    { title: "Màn hình ngang", items: ["220x176", "320x240", "400x240", "416x352", "640x360", "800x480"] },
+    { title: "Màn hình cảm ứng", items: ["240x400", "240x432", "320x480", "360x640", "480x640", "480x800"] }
   ];
 
   function read(key) {
@@ -72,7 +95,6 @@ var Settings = (function () {
     Object.keys(DEFAULTS).forEach(function (k) {
       out[k] = k in stored ? String(stored[k]) : DEFAULTS[k];
     });
-    out.screen = DEFAULTS.screen;
     return out;
   }
 

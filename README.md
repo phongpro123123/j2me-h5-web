@@ -2,8 +2,8 @@
 
 Ứng dụng web H5 giao diện dọc mô phỏng **J2ME Loader** (chạy JVM thật MIDP 2.0 / CLDC 1.1 / 3D M3G / MIDI / RMS):
 - Nạp & đọc tệp `.JAR` / `.JAD` cục bộ hoặc dán **link `.jar` online** để chơi ngay / tải lưu vào IndexedDB.
-- Bàn phím ảo T9 & D-Pad 5 chiều, hỗ trợ cả phím cứng máy tính.
-- 4 game cổ điển chơi ngay (*Rắn Săn Mồi*, *Xếp Gạch Cổ Điển*, *Đập Gạch Bounce*, *Chiến Cơ Không Gian*).
+- Đa tab gọn bên trái với nút `＋`, mỗi tab một dữ liệu riêng biệt (`asyncStorage__p_*`, cài đặt & IMEI riêng).
+- Bàn phím ảo T9 & D-Pad 5 chiều kiểu điện thoại thật, hỗ trợ phím cứng máy tính, màn hình pixel sắc nét & FPS cao (VSync / 60 FPS).
 
 ## Bật kết nối mạng cho game `.JAR` online (TCP / HTTP / SSL)
 

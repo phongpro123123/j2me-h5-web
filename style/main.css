@@ -1123,3 +1123,167 @@ body.fixed-screen #display-container {
   background: #3b6fd1;
   color: #fff;
 }
+
+/* =========================================================
+   Real-Phone Polish: Sharp LCD, Quick Bar, FPS Badge, Tactile Keys
+   ========================================================= */
+#canvas {
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px #262e3d,
+    0 0 0 4px rgba(0, 0, 0, 0.55),
+    0 18px 46px rgba(0, 0, 0, 0.65);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transform: translateZ(0);
+}
+
+#fps-badge {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  z-index: 21;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(14, 18, 25, 0.78);
+  border: 1px solid rgba(110, 231, 153, 0.35);
+  color: #79f2a3;
+  font: 700 11px/1.35 ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+#fps-badge[hidden] {
+  display: none;
+}
+
+#quick-bar {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(20, 24, 33, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.qb-btn,
+#quick-bar #gear {
+  position: static;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #c7d1e0;
+  font-size: 15px;
+  line-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: background 0.12s, color 0.12s, opacity 0.12s, transform 0.2s;
+}
+
+#quick-bar #gear {
+  font-size: 17px;
+  opacity: 0.92;
+}
+
+.qb-btn:hover,
+#quick-bar #gear:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  opacity: 1;
+}
+
+.qb-btn.on {
+  color: #8ab4ff;
+  background: rgba(59, 111, 209, 0.22);
+}
+
+#quick-bar #gear.on {
+  background: #3b6fd1;
+  color: #fff;
+  opacity: 1;
+  transform: rotate(60deg);
+}
+
+/* Crisp tactile soft-key labels */
+.soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--u) * 0.29);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #dbe4f2;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.soft::before {
+  display: none;
+}
+
+.soft span {
+  pointer-events: none;
+  line-height: 1;
+}
+
+#ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--u) * 0.28);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #eef3fb;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: radial-gradient(circle at 40% 30%, #525d73, #2d3442);
+}
+
+#dpad {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#numpad .key,
+.mini {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.key.down,
+#ok.down {
+  background: linear-gradient(#4a78c2, #2f5aa5) !important;
+  border-color: rgba(140, 185, 255, 0.65) !important;
+  color: #fff !important;
+}
+
+@media (orientation: landscape) {
+  #numpad,
+  #nav {
+    width: calc(var(--u) * 3.85);
+    padding: calc(var(--u) * 0.22);
+  }
+}
+
+@media (max-width: 480px) {
+  #keypad.keypad-2 {
+    --u: 38px;
+    --pad-w: 390px;
+  }
+  #keypad.keypad-3 {
+    --u: 44px;
+    --pad-w: 440px;
+  }
+}
+

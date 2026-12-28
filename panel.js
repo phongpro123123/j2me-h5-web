@@ -1,11 +1,17 @@
 (function () {
   var id = config.gameId;
-  var gear = el("button", "", { id: "gear", title: tr("Настройки игры", "Game settings") });
+  var quickBar = el("div", "", { id: "quick-bar" });
+  var btnKey = el("button", "qb-btn", { id: "qb-keypad", title: "Ẩn/hiện bàn phím ảo", textContent: "⌨" });
+  var btnRot = el("button", "qb-btn", { id: "qb-rotate", title: "Xoay màn hình nhanh", textContent: "↻" });
+  var gear = el("button", "", { id: "gear", title: "Cài đặt & cấu hình game" });
+  quickBar.append(btnKey, btnRot, gear);
+
   var panel = el("div", "", { id: "panel", hidden: true });
   var box = el("div", "panel-box", { tabIndex: -1 });
   panel.appendChild(box);
-  document.body.append(gear, panel);
+  document.body.append(quickBar, panel);
 
+  var fpsBadge = document.getElementById("fps-badge");
   var startSize = null, btKey = "", btStatus = null, page = "main";
   var state = Settings.resolve(id);
 
@@ -21,7 +27,7 @@
   }
 
   function pretty(s) {
-    return s ? s.replace("x", " × ") : tr("окно", "window");
+    return s ? s.replace("x", " × ") : "vừa khung";
   }
 
   function canvasSize() {
@@ -34,6 +40,21 @@
     state = Settings.resolve(id);
   }
 
+  function applyFpsBadge() {
+    if (!fpsBadge) return;
+    fpsBadge.hidden = !config.showFps;
+    if (!config.showFps) return;
+    if (typeof window.__j2meFps === "number") {
+      fpsBadge.textContent = window.__j2meFps + " FPS";
+    }
+  }
+
+  function applyKeypadOpacity() {
+    var kp = document.getElementById("keypad");
+    if (!kp) return;
+    kp.style.opacity = String(config.keypadOpacity || 1);
+  }
+
   function setScreen(mode, size) {
     config.screenMode = mode;
     if (mode === "manual") config.screen = size;
@@ -44,13 +65,22 @@
 
   var apply = {
     scale: function (v) {
-      config.scale = parseFloat(v) || 1;
+      config.scale = parseFloat(v) || 99;
       ScreenSetup.refit();
+    },
+    renderMode: function (v) {
+      config.renderMode = v === "smooth" ? "smooth" : "sharp";
+      if (typeof MIDP !== "undefined" && MIDP.updateCanvas) MIDP.updateCanvas();
     },
     keypad: function (v) {
       config.keypad = v | 0;
       document.getElementById("keypad").className = "keypad-" + config.keypad;
+      btnKey.classList.toggle("on", config.keypad > 0);
       ScreenSetup.refit();
+    },
+    keypadOpacity: function (v) {
+      config.keypadOpacity = parseFloat(v) || 1;
+      applyKeypadOpacity();
     },
     rotate: function (v) {
       config.rotate = v | 0;
@@ -58,6 +88,10 @@
     },
     fps: function (v) {
       config.fps = v | 0;
+    },
+    showFps: function (v) {
+      config.showFps = v === "1";
+      applyFpsBadge();
     },
     jit: function () {
       location.reload();
@@ -67,24 +101,31 @@
     }
   };
 
+  // Initialize visual preferences immediately
+  applyKeypadOpacity();
+  applyFpsBadge();
+  btnKey.classList.toggle("on", config.keypad > 0);
+
   function head(title, sub, withBack) {
     var r = ScreenSetup.result();
     var h = el("div", "pb-head");
     if (withBack) {
-      var b = el("button", "pb-close", { title: tr("Назад", "Back"), textContent: "‹" });
+      var b = el("button", "pb-close", { title: "Quay lại", textContent: "‹" });
       b.addEventListener("click", back);
       h.appendChild(b);
     }
     var t = el("div", "pb-title");
     var subText = sub;
     if (!subText) {
-      if (config.tabLabel) subText = config.tabLabel + " · Dữ liệu riêng biệt";
+      if (config.tabLabel) subText = config.tabLabel + " · Dữ liệu & cấu hình riêng";
       else if (config.profile && config.profile !== "default") subText = "Tab riêng (" + config.profile + ") · Dữ liệu tách biệt";
-      else subText = tr("Настройки сохраняются для этой игры", "Settings are saved for this game");
+      else subText = "Cấu hình lưu riêng cho game này";
     }
-    t.append(txt("b", "", title || r && r.name || config.jars.replace(/^.*[\/:]/, "").replace(/\.jar$/i, "")),
-      txt("span", "", subText));
-    var x = el("button", "pb-close", { title: tr("Закрыть", "Close"), textContent: "✕" });
+    t.append(
+      txt("b", "", title || (r && r.name) || config.jars.replace(/^.*[\/:]/, "").replace(/\.jar$/i, "")),
+      txt("span", "", subText)
+    );
+    var x = el("button", "pb-close", { title: "Đóng", textContent: "✕" });
     x.addEventListener("click", function () { toggle(false); });
     h.append(t, x);
     return h;
@@ -115,7 +156,7 @@
     var name = el("span", "opt-name");
     name.append(txt("span", "prop-key", key));
     if (key in own) {
-      var reset = el("button", "own", { type: "button", textContent: tr("своё ✕", "custom ✕"), title: tr("Вернуть значение по умолчанию", "Restore default") });
+      var reset = el("button", "own", { type: "button", textContent: "tùy chỉnh ✕", title: "Khôi phục mặc định" });
       reset.addEventListener("click", function (e) {
         e.preventDefault();
         Settings.setProp(id, key, null);
@@ -124,7 +165,13 @@
       name.append(reset);
     }
     var def = propDefault(key);
-    var input = el("input", "", { value: key in own ? own[key] : "", placeholder: def || tr("не задано", "not set"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var input = el("input", "", {
+      value: key in own ? own[key] : "",
+      placeholder: def || "chưa đặt",
+      spellcheck: false,
+      autocomplete: "off",
+      autocapitalize: "none"
+    });
     input.addEventListener("change", function () {
       Settings.setProp(id, key, input.value === "" ? null : input.value);
       render();
@@ -140,18 +187,18 @@
     var sec = el("section");
     if (propsChanged()) {
       var bar = el("div", "restart");
-      var rb = txt("button", "", tr("Перезапустить", "Restart"));
+      var rb = txt("button", "", "Tải lại tab");
       rb.addEventListener("click", function () { location.reload(); });
-      bar.append(txt("span", "", tr("Свойства применятся после перезапуска игры.", "Properties apply after the game restarts.")), rb);
+      bar.append(txt("span", "", "Thuộc tính hệ thống sẽ áp dụng sau khi tải lại tab."), rb);
       sec.appendChild(bar);
     }
     var list = el("div", "props");
     keys.forEach(function (k) { list.appendChild(propRow(k, own)); });
     sec.appendChild(list);
     var add = el("form", "prop-add");
-    var k = el("input", "", { placeholder: tr("Свойство", "Property"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
-    var v = el("input", "", { placeholder: tr("Значение", "Value"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
-    var ok = el("button", "", { type: "submit", textContent: tr("Добавить", "Add") });
+    var k = el("input", "", { placeholder: "Tên thuộc tính", spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var v = el("input", "", { placeholder: "Giá trị", spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var ok = el("button", "", { type: "submit", textContent: "Thêm" });
     add.addEventListener("submit", function (e) {
       e.preventDefault();
       var key = k.value.trim();
@@ -160,15 +207,15 @@
       render();
     });
     add.append(k, v, ok);
-    sec.append(txt("h3", "", tr("Своё свойство", "Custom property")), add);
-    box.append(head(tr("Системные свойства", "System properties"), tr("System.getProperty для этой игры", "System.getProperty for this game"), true), sec);
+    sec.append(txt("h3", "", "Thêm thuộc tính tùy chỉnh"), add);
+    box.append(head("Thuộc tính hệ thống", "System.getProperty riêng cho tab này (IMEI, IMSI…)", true), sec);
     if (Object.keys(own).length) {
       var f = el("div", "pb-foot");
-      var reset = txt("button", "ghost", tr("Сбросить все свойства", "Reset all properties"));
+      var reset = txt("button", "ghost", "Đặt lại tất cả thuộc tính");
       reset.addEventListener("click", function () {
         if (!reset.classList.contains("confirm")) {
           reset.classList.add("confirm");
-          reset.textContent = tr("Точно сбросить?", "Reset?");
+          reset.textContent = "Chắc chắn đặt lại?";
           return;
         }
         Settings.resetProps(id);
@@ -181,7 +228,7 @@
 
   function segment() {
     var seg = el("div", "seg");
-    [["auto", tr("Авто", "Auto")], ["manual", tr("Свой размер", "Custom")], ["fit", tr("По окну", "Fit window")]].forEach(function (o) {
+    [["auto", "Tự động"], ["manual", "Tự chọn"], ["fit", "Vừa khung"]].forEach(function (o) {
       var b = txt("button", config.screenMode === o[0] ? "on" : "", o[1]);
       b.addEventListener("click", function () {
         if (o[0] === "manual") setScreen("manual", config.screenMode === "manual" ? config.screen : ScreenSetup.current() || canvasSize());
@@ -199,46 +246,46 @@
     var wrap = el("div", "scr-now");
     var big = txt("div", "scr-size", pretty(size));
     var src = "";
-    if (config.urlLocked.screen) src = tr("Задано в адресе страницы", "Set in page URL");
-    else if (config.screenMode === "manual") src = tr("Выбрано вручную", "Chosen manually");
-    else if (config.screenMode === "fit") src = tr("Подстраивается под окно браузера", "Fits the browser window");
-    else if (!r) src = tr("Определяется…", "Detecting…");
-    else src = tr("Подобран автоматически", "Detected automatically");
+    if (config.urlLocked.screen) src = "Đặt từ đường dẫn URL";
+    else if (config.screenMode === "manual") src = "Chọn thủ công";
+    else if (config.screenMode === "fit") src = "Tự co giãn theo khung màn hình";
+    else if (!r) src = "Đang tự nhận diện…";
+    else src = "Tự nhận diện từ tệp JAR";
     wrap.append(big, txt("div", "scr-src", src));
     return wrap;
   }
 
   function candidates() {
     var r = ScreenSetup.result();
-    var box = el("div", "cands");
-    if (!r) return box;
+    var cbox = el("div", "cands");
+    if (!r) return cbox;
     var list = r.candidates.slice();
     if (r.observed && !list.some(function (c) { return c.size === r.observed; })) {
       list.push({ size: r.observed });
     }
     var others = list.filter(function (c) { return c.size !== ScreenSetup.current(); });
     if (others.length) {
-      box.appendChild(txt("div", "sub", tr("Если картинка не та, попробуйте", "If the picture looks wrong, try")));
+      cbox.appendChild(txt("div", "sub", "Nếu hình bị cắt hoặc lệch, hãy thử:"));
       var chips = el("div", "chips");
       others.forEach(function (c) {
         var b = txt("button", "chip", pretty(c.size));
         b.addEventListener("click", function () { setScreen("manual", c.size); });
         chips.appendChild(b);
       });
-      box.appendChild(chips);
+      cbox.appendChild(chips);
     }
     if (r.touch && config.keypad && !config.urlLocked.keypad) {
       var tip = el("div", "tip");
-      var hide = txt("button", "ghost", tr("Скрыть", "Hide"));
+      var hide = txt("button", "ghost", "Ẩn");
       hide.addEventListener("click", function () {
         save("keypad", "0");
         apply.keypad("0");
         render();
       });
-      tip.append(txt("span", "muted", tr("Игра сенсорная — экранная клавиатура ей не нужна.", "Touch game — the on-screen keypad is not needed.")), hide);
-      box.appendChild(tip);
+      tip.append(txt("span", "muted", "Game hỗ trợ cảm ứng — có thể ẩn bàn phím cho rộng màn hình."), hide);
+      cbox.appendChild(tip);
     }
-    return box;
+    return cbox;
   }
 
   function manual() {
@@ -255,10 +302,10 @@
     });
     var cur = Settings.parse(config.screen) || [240, 320];
     var row = el("form", "custom");
-    var w = el("input", "", { type: "number", min: 64, max: 2048, value: cur[0], inputMode: "numeric", title: tr("Ширина", "Width") });
-    var h = el("input", "", { type: "number", min: 64, max: 2048, value: cur[1], inputMode: "numeric", title: tr("Высота", "Height") });
-    var swap = el("button", "ghost", { type: "button", textContent: "⇄", title: tr("Поменять местами", "Swap") });
-    var ok = el("button", "", { type: "submit", textContent: tr("Применить", "Apply") });
+    var w = el("input", "", { type: "number", min: 64, max: 2048, value: cur[0], inputMode: "numeric", title: "Rộng" });
+    var h = el("input", "", { type: "number", min: 64, max: 2048, value: cur[1], inputMode: "numeric", title: "Cao" });
+    var swap = el("button", "ghost", { type: "button", textContent: "⇄", title: "Đảo chiều ngang/dọc" });
+    var ok = el("button", "", { type: "submit", textContent: "Áp dụng" });
     swap.addEventListener("click", function () {
       setScreen("manual", cur[1] + "x" + cur[0]);
     });
@@ -267,7 +314,7 @@
       var a = Math.max(64, Math.min(2048, w.value | 0)), b = Math.max(64, Math.min(2048, h.value | 0));
       setScreen("manual", a + "x" + b);
     });
-    row.append(txt("span", "sub", tr("Свой", "Custom")), w, txt("span", "", "×"), h, swap, ok);
+    row.append(txt("span", "sub", "Tùy chỉnh"), w, txt("span", "", "×"), h, swap, ok);
     wrap.appendChild(row);
     return wrap;
   }
@@ -275,21 +322,24 @@
   function restart() {
     if (!startSize || startSize === canvasSize()) return null;
     var bar = el("div", "restart");
-    var b = txt("button", "", tr("Перезапустить", "Restart"));
+    var b = txt("button", "", "Tải lại");
     b.addEventListener("click", function () { location.reload(); });
-    bar.append(txt("span", "", tr("Игра запущена в " + pretty(startSize) + ". Новый размер точно заработает после перезапуска.", "The game started at " + pretty(startSize) + ". The new size will apply after a restart.")), b);
+    bar.append(txt("span", "", "Game đang chạy ở " + pretty(startSize) + ". Tải lại để áp dụng hoàn toàn kích thước mới."), b);
     return bar;
   }
 
-  function selects() {
+  function selectGroup(title, keys) {
+    var sec = el("section");
+    sec.appendChild(txt("h3", "", title));
     var wrap = el("div", "opts");
-    ["scale", "rotate", "keypad", "fps", "jit", "platform"].forEach(function (key) {
+    keys.forEach(function (key) {
       var opt = Settings.options[key];
+      if (!opt) return;
       var row = el("label", "opt");
       var name = el("span", "opt-name");
       name.append(txt("span", "", opt.label));
       if (state.own[key]) {
-        var reset = el("button", "own", { type: "button", textContent: tr("своё ✕", "custom ✕"), title: tr("Вернуть значение по умолчанию", "Restore default") });
+        var reset = el("button", "own", { type: "button", textContent: "riêng ✕", title: "Về mặc định" });
         reset.addEventListener("click", function (e) {
           e.preventDefault();
           save(key, null);
@@ -302,8 +352,15 @@
       opt.items.forEach(function (it) {
         sel.appendChild(el("option", "", { value: it[0], textContent: it[1] }));
       });
-      sel.value = !config.urlLocked[key] ? state.values[key] : key === "jit" ? (config.jit ? "1" : "0") : key === "platform" ? new URLSearchParams(location.search).get("platform") : String(config[key]);
-      sel.disabled = !!config.urlLocked[key];
+      var locked = !!config.urlLocked[key];
+      if (locked) {
+        if (key === "jit") sel.value = config.jit ? "1" : "0";
+        else if (key === "platform") sel.value = new URLSearchParams(location.search).get("platform") || "nokia";
+        else sel.value = String(config[key]);
+      } else {
+        sel.value = state.values[key];
+      }
+      sel.disabled = locked;
       sel.addEventListener("change", function () {
         save(key, sel.value);
         apply[key](sel.value);
@@ -312,12 +369,13 @@
       row.append(name, sel);
       wrap.appendChild(row);
     });
-    return wrap;
+    sec.appendChild(wrap);
+    return sec;
   }
 
   function linkText(st) {
-    var link = !st.peers ? tr("нет связи с сервером", "no server connection") : st.via === "P2P" ? tr("напрямую (P2P)", "direct (P2P)") : st.via === "TURN" ? tr("через TURN", "via TURN") : tr("через сервер", "via server");
-    return tr("Игроков: ", "Players: ") + st.peers + " · " + link + (st.via && st.rtt ? " · " + st.rtt + tr(" мс", " ms") : "");
+    var link = !st.peers ? "mất kết nối máy chủ" : st.via === "P2P" ? "trực tiếp (P2P)" : st.via === "TURN" ? "qua TURN" : "qua máy chủ";
+    return "Người chơi: " + st.peers + " · " + link + (st.via && st.rtt ? " · " + st.rtt + " ms" : "");
   }
 
   function roomKey(st) {
@@ -332,9 +390,9 @@
     var sec = el("section");
     var info = el("div", "bt-info");
     if (st.room.mode === "near") {
-      info.appendChild(txt("b", "", tr("Рядом", "Nearby")));
+      info.appendChild(txt("b", "", "Ở gần"));
     } else {
-      [[tr("Комната", "Room"), st.room.room], [tr("Пароль", "Password"), st.room.pass]].forEach(function (p) {
+      [["Phòng", st.room.room], ["Mật khẩu", st.room.pass]].forEach(function (p) {
         var line = el("div", "bt-line");
         line.append(txt("span", "muted", p[0]), txt("b", "bt-sel", p[1]));
         info.appendChild(line);
@@ -343,18 +401,18 @@
     btStatus = txt("span", "muted", linkText(st));
     info.appendChild(btStatus);
     var row = el("div", "bt-actions");
-    var change = txt("button", "ghost", tr("Сменить комнату", "Change room"));
+    var change = txt("button", "ghost", "Đổi phòng");
     change.addEventListener("click", function () {
       toggle(false);
       BtRoom.change();
     });
     row.appendChild(change);
     if (st.room.mode !== "near") {
-      var cp = txt("button", "ghost", tr("Скопировать", "Copy"));
+      var cp = txt("button", "ghost", "Sao chép");
       cp.addEventListener("click", function () { BtRoom.copy(cp); });
       row.appendChild(cp);
     }
-    sec.append(txt("h3", "", tr("Сетевая игра", "Multiplayer")), info, row);
+    sec.append(txt("h3", "", "Chơi mạng (Bluetooth)"), info, row);
     return sec;
   }
 
@@ -365,43 +423,57 @@
     home.style.color = "#fff";
     home.style.border = "0";
     home.addEventListener("click", function () {
-      try {
-        if (typeof myflushAll === "function") myflushAll();
-        if (typeof fs !== "undefined" && fs.syncStore) fs.syncStore();
-      } catch (_) {}
+      flushSaves();
       if (window.parent && window.parent !== window) {
         window.parent.postMessage({ type: "j2me-go-home" }, "*");
       } else {
         location.href = "index.html";
       }
     });
-    var reset = txt("button", "ghost", tr("Сбросить для этой игры", "Reset for this game"));
+
+    var wipeData = txt("button", "ghost", "Xóa dữ liệu riêng của tab này");
+    wipeData.addEventListener("click", function () {
+      if (!wipeData.classList.contains("confirm")) {
+        wipeData.classList.add("confirm");
+        wipeData.textContent = "Chắc chắn xóa RMS & file tab này?";
+        return;
+      }
+      if (typeof LocalJars !== "undefined" && LocalJars.clearData) {
+        LocalJars.clearData(config.jars, config.profile || "default").then(function () {
+          location.reload();
+        });
+      }
+    });
+
+    var reset = txt("button", "ghost", "Đặt lại cấu hình game/tab");
     reset.addEventListener("click", function () {
       if (!reset.classList.contains("confirm")) {
         reset.classList.add("confirm");
-        reset.textContent = tr("Точно сбросить?", "Reset?");
+        reset.textContent = "Chắc chắn đặt lại?";
         return;
       }
-      var hadJit = state.own.jit || state.own.platform || Object.keys(Settings.props(id)).length;
+      var hadReload = state.own.jit || state.own.platform || Object.keys(Settings.props(id)).length;
       Settings.resetGame(id);
-      if (hadJit) {
+      if (hadReload) {
         location.reload();
         return;
       }
       state = Settings.resolve(id);
       config.screenMode = state.values.screen === "fit" ? "fit" : Settings.parse(state.values.screen) ? "manual" : "auto";
       if (config.screenMode === "manual") config.screen = state.values.screen;
-      ["scale", "rotate", "keypad", "fps"].forEach(function (k) { apply[k](state.values[k]); });
+      ["scale", "renderMode", "rotate", "keypad", "keypadOpacity", "fps", "showFps"].forEach(function (k) {
+        apply[k](state.values[k]);
+      });
       ScreenSetup.apply();
       render();
     });
-    f.append(home, reset);
+    f.append(home, wipeData, reset);
     return f;
   }
 
   function proxySection() {
     var sec = el("section");
-    sec.append(txt("h3", "", "Mạng online (Proxy TCP)"));
+    sec.appendChild(txt("h3", "", "Mạng online (Proxy TCP)"));
     var inp = el("input", "", {
       type: "url",
       placeholder: "wss://j2me-ws-tcp-proxy.onrender.com/__proxy",
@@ -421,7 +493,7 @@
         saved.jvmProxy = val;
         localStorage.setItem("j2me_h5_settings", JSON.stringify(saved));
       } catch (_) {}
-      hint.textContent = val ? "Đã lưu: " + val : "Đã xóa proxy.";
+      hint.textContent = val ? "Đã lưu: " + val : "Đã xóa proxy riêng.";
     });
     sec.append(inp, saveBtn, hint);
     return sec;
@@ -438,28 +510,31 @@
       return;
     }
     var scr = el("section");
-    scr.append(txt("h3", "", tr("Экран", "Screen")), now(), segment());
+    scr.append(txt("h3", "", "Màn hình"), now(), segment());
     var rs = restart();
     if (rs) scr.appendChild(rs);
     if (config.screenMode === "auto") scr.appendChild(candidates());
     if (config.screenMode === "manual") scr.appendChild(manual());
-    var view = el("section");
-    view.append(txt("h3", "", tr("Изображение и управление", "Display and controls")), selects());
+
+    var displaySec = selectGroup("Độ nét & FPS cao", ["scale", "renderMode", "fps", "showFps", "rotate"]);
+    var controlSec = selectGroup("Bàn phím & Hệ máy", ["keypad", "keypadOpacity", "platform", "jit"]);
+
     var files = el("section");
-    var fm = txt("button", "fm-open", tr("Открыть файлы телефона", "Open phone files"));
+    var fm = txt("button", "fm-open", "Mở tệp bộ nhớ riêng");
     fm.addEventListener("click", function () {
       toggle(false);
       Files.open();
     });
-    files.append(txt("h3", "", tr("Файлы", "Files")), fm);
+    files.append(txt("h3", "", "Tệp & Thuộc tính"), fm);
     var n = Object.keys(Settings.props(id)).length;
-    var pb = txt("button", "fm-open ghost", tr("Системные свойства", "System properties") + (n ? " · " + n : ""));
+    var pb = txt("button", "fm-open ghost", "Thuộc tính hệ thống (IMEI, locale…)" + (n ? " · " + n : ""));
     pb.addEventListener("click", function () { go("props"); });
     files.appendChild(pb);
+
     box.append(head());
     var bt = bluetooth();
     if (bt) box.appendChild(bt);
-    box.append(scr, view, proxySection(), files, footer());
+    box.append(scr, displaySec, controlSec, proxySection(), files, footer());
     box.scrollTop = scroll;
     if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
   }
@@ -472,12 +547,20 @@
     else if (panel.contains(document.activeElement)) document.activeElement.blur();
   }
 
-  function place() {
-    var c = document.getElementById("display").getBoundingClientRect();
-    var s = 46, top = c.top >= s, right = innerWidth - c.right >= s, left = c.left >= s;
-    gear.classList.toggle("left", !top && !right && left);
-    gear.classList.toggle("over", !top && !right && !left);
-  }
+  btnKey.addEventListener("click", function () {
+    var next = config.keypad > 0 ? "0" : (state.values.keypad > 0 ? state.values.keypad : "2");
+    save("keypad", next);
+    apply.keypad(next);
+    if (!panel.hidden) render();
+  });
+
+  btnRot.addEventListener("click", function () {
+    var order = [0, 90, -90];
+    var next = String(order[(order.indexOf(config.rotate | 0) + 1) % order.length]);
+    save("rotate", next);
+    apply.rotate(next);
+    if (!panel.hidden) render();
+  });
 
   BtRoom.watch(function (st) {
     gear.dataset.bt = !st.room ? "" : !st.peers ? "off" : st.via ? "direct" : "server";
@@ -486,15 +569,14 @@
     else render();
   });
   ScreenSetup.onChange(function () {
-    place();
     render();
   });
-  window.addEventListener("resize", place);
+
   var origStarted = ScreenSetup.started;
   ScreenSetup.started = function () {
     startSize = canvasSize();
     origStarted();
-    place();
+    applyFpsBadge();
     if (window.parent && window.parent !== window) {
       var r = ScreenSetup.result();
       window.parent.postMessage({
